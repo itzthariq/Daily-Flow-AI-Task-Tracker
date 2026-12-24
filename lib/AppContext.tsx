@@ -109,7 +109,7 @@ interface AppContextValue {
   getCategoryById: (id: string | null | undefined) => Category | undefined;
   // Task CRUD
   createTask: (input: TaskFormInput) => Promise<Task>;
-  updateTask: (id: string, updates: Partial<TaskFormInput>) => Promise<void>;
+  updateTask: (id: string, updates: Partial<TaskFormInput>) => Promise<Task | undefined>;
   deleteTask: (id: string) => Promise<void>;
   changeTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
   toggleTaskComplete: (id: string) => Promise<void>;
@@ -1155,7 +1155,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             description: action.payload.description || '',
             category_id: null,
             due_date: action.payload.due_date || '',
-            due_time: '',
+            due_time: action.payload.due_time || '',
             priority: action.payload.priority || 'Medium',
             status: 'Pending',
             notes: '',
