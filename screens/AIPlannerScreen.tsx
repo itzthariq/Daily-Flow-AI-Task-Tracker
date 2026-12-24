@@ -701,8 +701,10 @@ export const AIPlannerScreen: React.FC = () => {
               Routine: {plannerPreferences.wakeUpTime}–
               {plannerPreferences.bedTime} • Work{' '}
               {plannerPreferences.workStartTime}–
-              {plannerPreferences.workEndTime} •{' '}
-              {plannerPreferences.breakMinutes}m breaks
+              {plannerPreferences.workEndTime} • Free{' '}
+              {plannerPreferences.freeTimeStartTime}–
+              {plannerPreferences.freeTimeEndTime} •{' '}
+              {plannerPreferences.breakCount} breaks
             </Text>
           </View>
           <Ionicons
