@@ -298,3 +298,44 @@ export interface DailyAIPlan {
   approved_at: string | null;
   updated_at: string;
 }
+
+// Phase 2: Floating AI Productivity Assistant Types
+export type AssistantActionType =
+  | 'update_priority'
+  | 'reschedule_due_date'
+  | 'update_status'
+  | 'update_duration'
+  | 'add_subtasks'
+  | 'create_task'
+  | 'delete_task';
+
+export interface ProposedTaskAction {
+  id: string;
+  action_type: AssistantActionType;
+  task_id: string | null;
+  task_title: string;
+  summary: string;
+  field_label: string;
+  current_value: string;
+  proposed_value: string;
+  payload: {
+    title?: string;
+    description?: string;
+    priority?: Priority;
+    due_date?: string;
+    due_time?: string;
+    status?: TaskStatus;
+    estimated_minutes?: number;
+    subtasks?: string[];
+  };
+  decision: 'pending' | 'approved' | 'cancelled';
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  timestamp: string;
+  proposed_actions?: ProposedTaskAction[];
+  isError?: boolean;
+}
