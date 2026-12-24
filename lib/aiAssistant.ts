@@ -251,6 +251,9 @@ export function normalizeAssistantResponse(
       const newTitle = typeof a.new_title === 'string' ? a.new_title.trim() : '';
       if (!newTitle || newTitle.length > 160) continue;
       payload.new_title = newTitle;
+      if (typeof a.due_date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(a.due_date)) payload.due_date = a.due_date;
+      if (typeof a.due_time === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) payload.due_time = a.due_time;
+      if (PRIORITY_OPTIONS.includes(a.priority as Priority)) payload.priority = a.priority as Priority;
     } else if (actionType === 'update_priority') {
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
       payload.priority = a.priority as Priority;
