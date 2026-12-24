@@ -252,6 +252,9 @@ export function normalizeAssistantResponse(
         continue;
       }
       payload.due_date = a.due_date;
+      if (typeof a.due_time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)) {
+        payload.due_time = a.due_time;
+      }
     } else if (actionType === 'update_status') {
       if (!STATUS_OPTIONS.includes(a.status as TaskStatus)) continue;
       payload.status = a.status as TaskStatus;
@@ -321,7 +324,7 @@ export function normalizeAssistantResponse(
           ? a.proposed_value.trim()
           : String(
               payload.priority ||
-                payload.due_date ||
+                (payload.due_date ? `${payload.due_date}${payload.due_time ? ` at ${payload.due_time}` : ''}` : '') ||
                 payload.status ||
                 (payload.estimated_minutes ? `${payload.estimated_minutes}m` : '') ||
                 (payload.subtasks ? `${payload.subtasks.length} subtask(s)` : '') ||
