@@ -109,7 +109,7 @@ interface AppContextValue {
   getCategoryById: (id: string | null | undefined) => Category | undefined;
   // Task CRUD
   createTask: (input: TaskFormInput) => Promise<Task>;
-  updateTask: (id: string, updates: Partial<TaskFormInput>) => Promise<void>;
+  updateTask: (id: string, updates: Partial<TaskFormInput>) => Promise<Task | undefined>;
   deleteTask: (id: string) => Promise<void>;
   changeTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
   toggleTaskComplete: (id: string) => Promise<void>;
@@ -1150,12 +1150,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         if (action.action_type === 'create_task') {
           if (!action.payload.title) return false;
-          await createTask({
+          const created = await createTask({
             title: action.payload.title,
             description: action.payload.description || '',
-            category_id: null,
+            category_id: action.payload.category_id || null,
             due_date: action.payload.due_date || '',
-            due_time: '',
+            due_time: action.payload.due_time || '',
             priority: action.payload.priority || 'Medium',
             status: 'Pending',
             notes: '',
@@ -1163,7 +1163,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             estimated_minutes: action.payload.estimated_minutes ?? null,
             reminder_at: null,
           });
-          return true;
+          return created.title === action.payload.title &&
+            created.category_id === action.payload.category_id &&
+            created.priority === action.payload.priority &&
+            created.due_date === action.payload.due_date &&
+            created.due_time === action.payload.due_time;
         }
 
         if (!action.task_id) return false;

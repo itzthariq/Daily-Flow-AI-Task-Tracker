@@ -49,6 +49,7 @@ export const FloatingAIAssistant: React.FC = () => {
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [inputText, setInputText] = useState('');
+  const [inputHeight, setInputHeight] = useState(40);
   const [sending, setSending] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
 
@@ -706,14 +707,33 @@ export const FloatingAIAssistant: React.FC = () => {
                     backgroundColor: colors.surfaceMuted,
                     borderColor: colors.border,
                     color: colors.text,
+                    height: inputHeight,
+                    minHeight: 42,
+                    maxHeight: 112,
+                    ...(Platform.OS === 'web' ? ({ whiteSpace: 'pre-wrap', overflowY: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none', resize: 'none' } as any) : {}),
                   },
                 ]}
                 value={inputText}
-                onChangeText={setInputText}
+                onChangeText={(text) => {
+                  setInputText(text);
+                  const charsPerLine = Math.max(18, Math.floor((width - 150) / 7));
+                  const visualLines = text.split('\n').reduce(
+                    (total, line) => total + Math.max(1, Math.ceil(line.length / charsPerLine)),
+                    0
+                  );
+                  setInputHeight(Math.min(112, Math.max(42, visualLines * 20 + 18)));
+                }}
+                multiline={true}
+                numberOfLines={3}
+                blurOnSubmit={false}
+                textAlignVertical="top"
+                scrollEnabled={true}
+                onContentSizeChange={(event) =>
+                  setInputHeight(Math.max(40, Math.min(120, event.nativeEvent.contentSize.height)))
+                }
                 placeholder="Ask DailyFlow AI..."
                 placeholderTextColor={colors.textMuted}
-                returnKeyType="send"
-                onSubmitEditing={() => handleSend()}
+                returnKeyType="default"
                 editable={!sending}
               />
               <TouchableOpacity
@@ -994,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,

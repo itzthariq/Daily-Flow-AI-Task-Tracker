@@ -32,7 +32,7 @@ import {
 } from '../lib/dateUtils';
 import { DatePickerModal } from './DatePickerModal';
 
-const TIME_PRESETS = ['09:00', '12:00', '15:00', '18:00'];
+
 const DURATION_PRESETS = [15, 30, 45, 60, 90];
 const REMINDER_OFFSETS = [
   { label: 'Off', value: -1 },
@@ -92,6 +92,10 @@ export const TaskFormModal: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState('');
 
   const [showDuePicker, setShowDuePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [timeHour, setTimeHour] = useState('09');
+  const [timeMinute, setTimeMinute] = useState('00');
+  const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>('AM');
 
   const [addingCategory, setAddingCategory] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -557,52 +561,37 @@ export const TaskFormModal: React.FC = () => {
                 <Text style={[styles.label, { color: colors.textSecondary }]}>
                   Time
                 </Text>
-                <TextInput
+                <TouchableOpacity
                   style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.bg,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
+                    styles.dateInputBtn,
+                    { backgroundColor: colors.bg, borderColor: colors.border },
                   ]}
-                  value={dueTime}
-                  onChangeText={setDueTime}
-                  placeholder="HH:mm (e.g. 14:30)"
-                  placeholderTextColor={colors.textMuted}
-                />
-                <View style={styles.miniRow}>
-                  {TIME_PRESETS.map((tp) => {
-                    const active = dueTime === tp;
-                    return (
-                      <TouchableOpacity
-                        key={tp}
-                        style={[
-                          styles.miniChip,
-                          {
-                            borderColor: colors.border,
-                            backgroundColor: colors.surface,
-                          },
-                          active && {
-                            backgroundColor: colors.primaryLight,
-                            borderColor: colors.primaryBorder,
-                          },
-                        ]}
-                        onPress={() => setDueTime(active ? '' : tp)}
-                      >
-                        <Text
-                          style={[
-                            styles.miniChipText,
-                            { color: colors.textSecondary },
-                            active && { color: colors.primary },
-                          ]}
-                        >
-                          {tp}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                  onPress={() => {
+                    if (dueTime) {
+                      const [hourPart, minutePart] = dueTime.split(':');
+                      const hour24 = Number(hourPart);
+                      setTimeHour(String(hour24 % 12 || 12).padStart(2, '0'));
+                      setTimeMinute(minutePart || '00');
+                      setTimePeriod(hour24 >= 12 ? 'PM' : 'AM');
+                    }
+                    setShowTimePicker(true);
+                  }}
+                >
+                  <Ionicons name="time-outline" size={15} color={colors.primary} />
+                  <Text style={[styles.dateInputText, { color: colors.text }]}>
+                    {dueTime
+                      ? (() => {
+                          const [h, m] = dueTime.split(':').map(Number);
+                          return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                        })()
+                      : 'Select time'}
+                  </Text>
+                  {dueTime ? (
+                    <TouchableOpacity onPress={() => setDueTime('')}>
+                      <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                    </TouchableOpacity>
+                  ) : null}
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -988,6 +977,62 @@ export const TaskFormModal: React.FC = () => {
         </View>
       </KeyboardAvoidingView>
 
+      <Modal
+        visible={showTimePicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTimePicker(false)}
+      >
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View style={[styles.timePickerCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Due Time</Text>
+            <Text style={[styles.hintText, { color: colors.textMuted }]}>Choose the due hour, minute and AM/PM.</Text>
+            <View style={styles.timePickerColumns}>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>HOUR</Text>
+                <ScrollView style={styles.timePickerList} contentContainerStyle={styles.timePickerListContent} showsVerticalScrollIndicator={false}>
+                {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((hour) => (
+                  <TouchableOpacity key={hour} onPress={() => setTimeHour(hour)} style={[styles.timeOption, { backgroundColor: timeHour === hour ? colors.primaryLight : colors.surfaceMuted }]}>
+                    <Text style={{ color: timeHour === hour ? colors.primary : colors.text }}>{hour}</Text>
+                  </TouchableOpacity>
+                ))}
+                </ScrollView>
+              </View>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>MINUTE</Text>
+                <ScrollView style={styles.timePickerList} contentContainerStyle={styles.timePickerListContent} showsVerticalScrollIndicator={false}>
+                {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((minute) => (
+                  <TouchableOpacity key={minute} onPress={() => setTimeMinute(minute)} style={[styles.timeOption, { backgroundColor: timeMinute === minute ? colors.primaryLight : colors.surfaceMuted }]}>
+                    <Text style={{ color: timeMinute === minute ? colors.primary : colors.text }}>{minute}</Text>
+                  </TouchableOpacity>
+                ))}
+                </ScrollView>
+              </View>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>PERIOD</Text>
+                {(['AM', 'PM'] as const).map((period) => (
+                  <TouchableOpacity key={period} onPress={() => setTimePeriod(period)} style={[styles.timeOption, { backgroundColor: timePeriod === period ? colors.primaryLight : colors.surfaceMuted }]}>
+                    <Text style={{ color: timePeriod === period ? colors.primary : colors.text }}>{period}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={styles.timePickerActions}>
+              <TouchableOpacity onPress={() => setShowTimePicker(false)} style={[styles.cancelBtn, { borderColor: colors.border }]}>
+                <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => {
+                let hour = Number(timeHour) % 12;
+                if (timePeriod === 'PM') hour += 12;
+                setDueTime(`${String(hour).padStart(2, '0')}:${timeMinute}`);
+                setShowTimePicker(false);
+              }} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.saveBtnText, { color: colors.white }]}>Set time</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <DatePickerModal
         visible={showDuePicker}
         value={dueDate}
@@ -1154,8 +1199,55 @@ const styles = StyleSheet.create({
     paddingVertical: 10.5,
   },
   dateInputText: {
+    flex: 1,
     fontSize: 13.5,
     fontWeight: '500',
+  },
+  timePickerCard: {
+    width: '100%',
+    maxWidth: 360,
+    maxHeight: '80%',
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    padding: 24,
+    gap: 18,
+  },
+  timePickerColumns: {
+    flexDirection: 'row',
+    gap: 8,
+    height: 260,
+    gap: 12,
+  },
+  timePickerColumn: {
+    flex: 1,
+    minWidth: 0,
+    gap: 10,
+  },
+  timePickerList: {
+    flex: 1,
+    minHeight: 0,
+  },
+  timePickerListContent: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  timeColumnLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textAlign: 'center',
+  },
+  timeOption: {
+    minHeight: 44,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timePickerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 4,
   },
   miniRow: {
     flexDirection: 'row',

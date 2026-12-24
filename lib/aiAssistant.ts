@@ -49,10 +49,12 @@ export interface AssistantContextPayload {
       type: string;
     }>;
   } | null;
+  categories: Array<{ id: string; name: string; description: string }>;
   tasks: Array<{
     id: string;
     title: string;
     category: string;
+    category_id: string | null;
     priority: Priority;
     status: TaskStatus;
     due_date: string;
@@ -137,6 +139,7 @@ export function buildAssistantContext(params: {
     id: t.id,
     title: t.title,
     category: t.category_id ? catMap.get(t.category_id) || 'Other' : 'None',
+    category_id: t.category_id,
     priority: t.priority,
     status: t.status,
     due_date: t.due_date,
@@ -178,6 +181,7 @@ export function buildAssistantContext(params: {
       completed_this_week: completedThisWeek,
     },
     ai_plan: aiPlanContext,
+    categories: categories.map((category) => ({ id: category.id, name: category.category_name, description: category.description })),
     tasks: minimalTasks,
   };
 }
@@ -208,7 +212,8 @@ function getTrueCurrentValue(
 
 export function normalizeAssistantResponse(
   raw: unknown,
-  allTasks: Task[]
+  allTasks: Task[],
+  allCategories: Array<{ id: string }>
 ):
   | { ok: true; reply: string; actions: ProposedTaskAction[] }
   | { ok: false; error: string } {
@@ -221,6 +226,7 @@ export function normalizeAssistantResponse(
   }
 
   const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+  const categoryIds = new Set(allCategories.map((category) => category.id));
   const rawActions = Array.isArray(obj.proposed_actions)
     ? obj.proposed_actions
     : [];
@@ -279,6 +285,8 @@ export function normalizeAssistantResponse(
         typeof a.task_title === 'string' ? a.task_title.trim() : '';
       if (!tTitle) continue;
       payload.title = tTitle;
+      if (typeof a.category_id !== 'string' || !categoryIds.has(a.category_id)) continue;
+      payload.category_id = a.category_id;
       if (typeof a.description === 'string' && a.description.trim()) {
         payload.description = a.description.trim();
       }
@@ -290,6 +298,12 @@ export function normalizeAssistantResponse(
         /^\d{4}-\d{2}-\d{2}$/.test(a.due_date)
       ) {
         payload.due_date = a.due_date;
+      }
+      if (
+        typeof a.due_time === 'string' &&
+        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)
+      ) {
+        payload.due_time = a.due_time;
       }
       if (
         typeof a.estimated_minutes === 'number' &&
@@ -395,7 +409,7 @@ export async function sendAssistantMessage(params: {
       };
     }
 
-    const normalized = normalizeAssistantResponse(data, params.allTasks);
+    const normalized = normalizeAssistantResponse(data, params.allTasks, params.context.categories);
     if (!normalized.ok) {
       return { ok: false, error: normalized.error };
     }
