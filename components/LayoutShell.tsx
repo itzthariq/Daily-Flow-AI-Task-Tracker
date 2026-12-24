@@ -393,28 +393,14 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
           <View
             style={[
               styles.floatingBar,
-              Platform.OS === 'web' ? SHADOWS.floating : null,
+              SHADOWS.floating,
               {
-                backgroundColor:
-                  Platform.OS === 'web'
-                    ? colors.glassNav
-                    : isDark
-                    ? 'rgba(22, 25, 36, 0.62)'
-                    : 'rgba(255, 255, 255, 0.64)',
+                // Fully opaque dock keeps every navigation item readable over content.
+                backgroundColor: isDark ? '#171A26' : '#FFFFFF',
                 borderColor: colors.border,
               },
-              webGlassStyle,
             ]}
           >
-            {Platform.OS !== 'web' ? (
-              <BlurView
-                intensity={52}
-                tint={isDark ? 'dark' : 'light'}
-                experimentalBlurMethod="dimezisBlurView"
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
-            {/* Subtle specular top highlight */}
             <View
               pointerEvents="none"
               style={[
@@ -422,8 +408,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 {
                   borderRadius: 24,
                   borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.glassBorder,
-                  opacity: isDark ? 0.55 : 0.9,
+                  borderColor: colors.border,
                 },
               ]}
             />
