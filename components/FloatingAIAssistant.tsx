@@ -18,7 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useApp } from '../lib/AppContext';
 import { AssistantMessage, NavRoute, ProposedTaskAction } from '../lib/types';
 import { RADIUS, SHADOWS } from '../lib/theme';
-import { formatDateShort, generateId } from '../lib/dateUtils';
+import { generateId } from '../lib/dateUtils';
 import {
   ASSISTANT_SUGGESTED_PROMPTS,
   buildAssistantContext,
