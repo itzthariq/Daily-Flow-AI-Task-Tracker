@@ -677,7 +677,11 @@ export const AIPlannerScreen: React.FC = () => {
                     }
                     if (toMinutes(plannerPreferences.wakeUpTime) >= toMinutes(plannerPreferences.bedTime) ||
                         toMinutes(plannerPreferences.workStartTime) >= toMinutes(plannerPreferences.workEndTime) ||
-                        toMinutes(plannerPreferences.freeTimeStartTime) >= toMinutes(plannerPreferences.freeTimeEndTime)) {
+                        toMinutes(plannerPreferences.freeTimeStartTime) >= toMinutes(plannerPreferences.freeTimeEndTime) ||
+                        toMinutes(plannerPreferences.workStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
+                        toMinutes(plannerPreferences.workEndTime) > toMinutes(plannerPreferences.bedTime) ||
+                        toMinutes(plannerPreferences.freeTimeStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
+                        toMinutes(plannerPreferences.freeTimeEndTime) > toMinutes(plannerPreferences.bedTime)) {
                       showToast('Check your wake-up, work and free-time ranges.', 'error');
                       return;
                     }
@@ -691,6 +695,10 @@ export const AIPlannerScreen: React.FC = () => {
                       if (toMinutes(w.wakeUpTime) >= toMinutes(w.bedTime) ||
                           toMinutes(w.workStartTime) >= toMinutes(w.workEndTime) ||
                           toMinutes(w.freeTimeStartTime) >= toMinutes(w.freeTimeEndTime) ||
+                          toMinutes(w.workStartTime) < toMinutes(w.wakeUpTime) ||
+                          toMinutes(w.workEndTime) > toMinutes(w.bedTime) ||
+                          toMinutes(w.freeTimeStartTime) < toMinutes(w.wakeUpTime) ||
+                          toMinutes(w.freeTimeEndTime) > toMinutes(w.bedTime) ||
                           (toMinutes(w.workStartTime) < toMinutes(w.freeTimeEndTime) && toMinutes(w.freeTimeStartTime) < toMinutes(w.workEndTime))) {
                         showToast('Check weekend time ranges and avoid work/free-time overlap.', 'error');
                         return;
@@ -704,7 +712,7 @@ export const AIPlannerScreen: React.FC = () => {
                     setRoutineStep(1);
                     showToast('Your daily routine has been saved.');
                   }}>
-                    <Text style={[styles.approveBtnText, { color: colors.white }]}>Save routine & continue</Text>
+                    <Text style={[styles.approveBtnText, { color: colors.white }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
                   </TouchableOpacity>
                 </View>
               </>
