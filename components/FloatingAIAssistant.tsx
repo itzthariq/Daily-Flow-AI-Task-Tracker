@@ -1,0 +1,1000 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useApp } from '../lib/AppContext';
+import { AssistantMessage, NavRoute, ProposedTaskAction } from '../lib/types';
+import { RADIUS, SHADOWS } from '../lib/theme';
+import { formatDateShort, generateId } from '../lib/dateUtils';
+import {
+  ASSISTANT_SUGGESTED_PROMPTS,
+  buildAssistantContext,
+  sendAssistantMessage,
+} from '../lib/aiAssistant';
+
+const ALLOWED_SCREENS: NavRoute[] = ['Home', 'Tasks', 'Calendar', 'AIPlanner'];
+
+export const FloatingAIAssistant: React.FC = () => {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 900;
+
+  const {
+    activeRoute,
+    tasks,
+    categories,
+    calendarSelectedDate,
+    plannerSelectedDate,
+    getAIPlanForDate,
+    applyAssistantAction,
+    taskFormVisible,
+    detailTaskId,
+    confirmState,
+    colors,
+    showToast,
+  } = useApp();
+
+  const [chatOpen, setChatOpen] = useState(false);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [inputText, setInputText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+
+  const inFlightRef = useRef(false);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const isVisible =
+    ALLOWED_SCREENS.includes(activeRoute) &&
+    !taskFormVisible &&
+    !detailTaskId &&
+    !confirmState;
+
+  useEffect(() => {
+    if (!chatOpen || Platform.OS !== 'web' || typeof window === 'undefined') {
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setChatOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen) {
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 80);
+    }
+  }, [chatOpen, messages.length, sending]);
+
+  const contextSummaryLabel = useMemo(() => {
+    if (activeRoute === 'Calendar') {
+      return `Calendar • ${formatDateShort(calendarSelectedDate)}`;
+    }
+    if (activeRoute === 'AIPlanner') {
+      return `AI Planner • ${formatDateShort(plannerSelectedDate)}`;
+    }
+    if (activeRoute === 'Tasks') {
+      const pending = tasks.filter((t) => t.status !== 'Completed').length;
+      return `Tasks • ${pending} active`;
+    }
+    return 'Home • Today';
+  }, [activeRoute, calendarSelectedDate, plannerSelectedDate, tasks]);
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.93,
+      useNativeDriver: true,
+      speed: 35,
+      bounciness: 6,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 35,
+      bounciness: 6,
+    }).start();
+  };
+
+  const handleSend = async (promptOverride?: string) => {
+    const trimmed = (promptOverride ?? inputText).trim();
+    if (!trimmed || inFlightRef.current) return;
+
+    inFlightRef.current = true;
+    setSending(true);
+    setLastFailedPrompt(null);
+    if (!promptOverride) {
+      setInputText('');
+    }
+
+    const userMsg: AssistantMessage = {
+      id: generateId('msg'),
+      role: 'user',
+      text: trimmed,
+      timestamp: new Date().toISOString(),
+    };
+
+    const historyBeforeSend = messages;
+    setMessages((prev) => [...prev, userMsg]);
+
+    const currentPlan =
+      activeRoute === 'AIPlanner'
+        ? getAIPlanForDate(plannerSelectedDate)
+        : undefined;
+
+    const contextPayload = buildAssistantContext({
+      screen: activeRoute,
+      tasks,
+      categories,
+      calendarSelectedDate,
+      plannerSelectedDate,
+      currentPlan,
+    });
+
+    try {
+      const res = await sendAssistantMessage({
+        message: trimmed,
+        history: historyBeforeSend,
+        context: contextPayload,
+        allTasks: tasks,
+      });
+
+      if (!res.ok) {
+        setLastFailedPrompt(trimmed);
+        const errMsg: AssistantMessage = {
+          id: generateId('msg'),
+          role: 'assistant',
+          text: res.error,
+          timestamp: new Date().toISOString(),
+          isError: true,
+        };
+        setMessages((prev) => [...prev, errMsg]);
+        return;
+      }
+
+      const aiMsg: AssistantMessage = {
+        id: generateId('msg'),
+        role: 'assistant',
+        text: res.reply,
+        timestamp: new Date().toISOString(),
+        proposed_actions: res.actions,
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+    } finally {
+      inFlightRef.current = false;
+      setSending(false);
+    }
+  };
+
+  const updateActionDecision = (
+    messageId: string,
+    actionId: string,
+    decision: ProposedTaskAction['decision']
+  ) => {
+    setMessages((prev) =>
+      prev.map((m) => {
+        if (m.id !== messageId || !m.proposed_actions) return m;
+        return {
+          ...m,
+          proposed_actions: m.proposed_actions.map((a) =>
+            a.id === actionId ? { ...a, decision } : a
+          ),
+        };
+      })
+    );
+  };
+
+  const handleApproveAction = async (
+    messageId: string,
+    action: ProposedTaskAction
+  ) => {
+    if (action.decision !== 'pending') return;
+    const ok = await applyAssistantAction(action);
+    if (ok) {
+      updateActionDecision(messageId, action.id, 'approved');
+      showToast(`Applied: ${action.field_label}`);
+    }
+  };
+
+  const handleCancelAction = (messageId: string, actionId: string) => {
+    updateActionDecision(messageId, actionId, 'cancelled');
+    showToast('Suggestion dismissed', 'info');
+  };
+
+  const handleNewChat = () => {
+    if (inFlightRef.current) return;
+    setMessages([]);
+    setLastFailedPrompt(null);
+    setInputText('');
+  };
+
+  if (!isVisible && !chatOpen) return null;
+
+  return (
+    <>
+      {isVisible && !chatOpen ? (
+        <Animated.View
+          style={[
+            styles.fabWrap,
+            {
+              right: isDesktop ? 24 : 16,
+              bottom: isDesktop ? 24 : 14,
+              transform: [{ scale: scaleAnim }],
+            },
+          ]}
+        >
+          <Pressable
+            onPress={() => setChatOpen(true)}
+            onPressIn={handlePressIn}
+            onPressOut={handlePressOut}
+            accessibilityLabel="Open AI Productivity Assistant"
+            style={[
+              styles.fab,
+              SHADOWS.floating,
+              {
+                backgroundColor: colors.primary,
+                borderColor: colors.glassBorder,
+              },
+            ]}
+          >
+            <Ionicons name="sparkles" size={19} color={colors.white} />
+            <Text style={[styles.fabText, { color: colors.white }]}>AI</Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
+      <Modal
+        visible={chatOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setChatOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+        >
+          <View
+            style={[
+              styles.chatSheet,
+              SHADOWS.md,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            {/* Header */}
+            <View
+              style={[styles.header, { borderBottomColor: colors.border }]}
+            >
+              <View style={styles.headerLeft}>
+                <View
+                  style={[
+                    styles.headerIcon,
+                    { backgroundColor: colors.primaryLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="sparkles"
+                    size={16}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.headerTitle, { color: colors.text }]}>
+                    DailyFlow AI Assistant
+                  </Text>
+                  <Text
+                    style={[styles.headerSub, { color: colors.textMuted }]}
+                    numberOfLines={1}
+                  >
+                    {contextSummaryLabel}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.headerActions}>
+                {messages.length > 0 ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.newChatBtn,
+                      { backgroundColor: colors.surfaceMuted },
+                    ]}
+                    onPress={handleNewChat}
+                  >
+                    <Ionicons
+                      name="refresh-outline"
+                      size={14}
+                      color={colors.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.newChatText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      New Chat
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => setChatOpen(false)}
+                  style={[
+                    styles.closeBtn,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                  accessibilityLabel="Close AI Assistant"
+                >
+                  <Ionicons
+                    name="close"
+                    size={18}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Message History */}
+            <ScrollView
+              ref={scrollRef}
+              style={styles.scroll}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {messages.length === 0 ? (
+                <View style={styles.welcomeBox}>
+                  <View
+                    style={[
+                      styles.welcomeIcon,
+                      { backgroundColor: colors.primaryLight },
+                    ]}
+                  >
+                    <Ionicons
+                      name="sparkles-outline"
+                      size={24}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={[styles.welcomeTitle, { color: colors.text }]}>
+                    How can I help with your day?
+                  </Text>
+                  <Text
+                    style={[styles.welcomeSub, { color: colors.textMuted }]}
+                  >
+                    Ask about your tasks, workload, priorities, or schedule.
+                    Any suggested changes always require your approval.
+                  </Text>
+
+                  <View style={styles.promptsWrap}>
+                    {ASSISTANT_SUGGESTED_PROMPTS.map((prompt) => (
+                      <TouchableOpacity
+                        key={prompt}
+                        style={[
+                          styles.promptChip,
+                          {
+                            backgroundColor: colors.surfaceMuted,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                        onPress={() => handleSend(prompt)}
+                        activeOpacity={0.75}
+                      >
+                        <Text
+                          style={[
+                            styles.promptText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {prompt}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  return (
+                    <View
+                      key={msg.id}
+                      style={[
+                        styles.msgWrap,
+                        isUser ? styles.msgWrapUser : styles.msgWrapAI,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.bubble,
+                          isUser
+                            ? { backgroundColor: colors.primary }
+                            : msg.isError
+                            ? {
+                                backgroundColor: colors.dangerLight,
+                                borderWidth: 1,
+                                borderColor: `${colors.danger}44`,
+                              }
+                            : {
+                                backgroundColor: colors.surfaceMuted,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                              },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.bubbleText,
+                            {
+                              color: isUser
+                                ? colors.white
+                                : msg.isError
+                                ? colors.danger
+                                : colors.text,
+                            },
+                          ]}
+                        >
+                          {msg.text}
+                        </Text>
+
+                        {msg.isError && lastFailedPrompt ? (
+                          <TouchableOpacity
+                            style={[
+                              styles.retryBtn,
+                              { backgroundColor: colors.primary },
+                            ]}
+                            onPress={() => handleSend(lastFailedPrompt)}
+                            disabled={sending}
+                          >
+                            <Text
+                              style={[
+                                styles.retryText,
+                                { color: colors.white },
+                              ]}
+                            >
+                              Retry
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+
+                      {/* Proposed Task Actions (Require Explicit User Approval) */}
+                      {msg.proposed_actions &&
+                      msg.proposed_actions.length > 0 ? (
+                        <View style={styles.actionsList}>
+                          {msg.proposed_actions.map((act) => (
+                            <View
+                              key={act.id}
+                              style={[
+                                styles.actionCard,
+                                {
+                                  backgroundColor: colors.solidSurface,
+                                  borderColor: colors.border,
+                                },
+                              ]}
+                            >
+                              <View style={styles.actionHeader}>
+                                <Text
+                                  style={[
+                                    styles.actionLabel,
+                                    { color: colors.primary },
+                                  ]}
+                                >
+                                  {act.field_label.toUpperCase()}
+                                </Text>
+                                {act.decision !== 'pending' ? (
+                                  <View
+                                    style={[
+                                      styles.decisionPill,
+                                      {
+                                        backgroundColor:
+                                          act.decision === 'approved'
+                                            ? colors.successLight
+                                            : colors.surfaceMuted,
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.decisionText,
+                                        {
+                                          color:
+                                            act.decision === 'approved'
+                                              ? colors.success
+                                              : colors.textMuted,
+                                        },
+                                      ]}
+                                    >
+                                      {act.decision === 'approved'
+                                        ? 'Approved'
+                                        : 'Cancelled'}
+                                    </Text>
+                                  </View>
+                                ) : null}
+                              </View>
+
+                              <Text
+                                style={[
+                                  styles.actionTaskTitle,
+                                  { color: colors.text },
+                                ]}
+                              >
+                                {act.task_title}
+                              </Text>
+
+                              {act.summary ? (
+                                <Text
+                                  style={[
+                                    styles.actionSummary,
+                                    { color: colors.textSecondary },
+                                  ]}
+                                >
+                                  {act.summary}
+                                </Text>
+                              ) : null}
+
+                              <View
+                                style={[
+                                  styles.diffRow,
+                                  { borderTopColor: colors.borderLight },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.diffText,
+                                    { color: colors.textMuted },
+                                  ]}
+                                >
+                                  {act.current_value}
+                                </Text>
+                                <Ionicons
+                                  name="arrow-forward"
+                                  size={13}
+                                  color={colors.textMuted}
+                                />
+                                <Text
+                                  style={[
+                                    styles.diffText,
+                                    {
+                                      color:
+                                        act.action_type === 'delete_task'
+                                          ? colors.danger
+                                          : colors.primary,
+                                      fontWeight: '700',
+                                    },
+                                  ]}
+                                >
+                                  {act.proposed_value}
+                                </Text>
+                              </View>
+
+                              {act.decision === 'pending' ? (
+                                <View style={styles.actionBtns}>
+                                  <TouchableOpacity
+                                    style={[
+                                      styles.cancelActionBtn,
+                                      { borderColor: colors.border },
+                                    ]}
+                                    onPress={() =>
+                                      handleCancelAction(msg.id, act.id)
+                                    }
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.cancelActionText,
+                                        { color: colors.textSecondary },
+                                      ]}
+                                    >
+                                      Cancel
+                                    </Text>
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    style={[
+                                      styles.approveActionBtn,
+                                      {
+                                        backgroundColor:
+                                          act.action_type === 'delete_task'
+                                            ? colors.danger
+                                            : colors.primary,
+                                      },
+                                    ]}
+                                    onPress={() =>
+                                      handleApproveAction(msg.id, act)
+                                    }
+                                  >
+                                    <Ionicons
+                                      name="checkmark"
+                                      size={14}
+                                      color={colors.white}
+                                    />
+                                    <Text
+                                      style={[
+                                        styles.approveActionText,
+                                        { color: colors.white },
+                                      ]}
+                                    >
+                                      Approve
+                                    </Text>
+                                  </TouchableOpacity>
+                                </View>
+                              ) : null}
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })
+              )}
+
+              {sending ? (
+                <View style={styles.msgWrapAI}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      styles.loadingBubble,
+                      {
+                        backgroundColor: colors.surfaceMuted,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <Text
+                      style={[
+                        styles.loadingText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Thinking...
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            {/* Input Composer */}
+            <View
+              style={[
+                styles.composer,
+                {
+                  borderTopColor: colors.border,
+                  backgroundColor: colors.surfaceElevated,
+                },
+              ]}
+            >
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder="Ask DailyFlow AI..."
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="send"
+                onSubmitEditing={() => handleSend()}
+                editable={!sending}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.sendBtn,
+                  { backgroundColor: colors.primary },
+                  (!inputText.trim() || sending) && { opacity: 0.45 },
+                ]}
+                disabled={!inputText.trim() || sending}
+                onPress={() => handleSend()}
+                accessibilityLabel="Send message"
+              >
+                <Ionicons name="arrow-up" size={18} color={colors.white} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </>
+  );
+};
+
+const styles = StyleSheet.create({
+  fabWrap: {
+    position: 'absolute',
+    zIndex: 50,
+  },
+  fab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fabText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    padding: 10,
+  },
+  chatSheet: {
+    width: '100%',
+    maxWidth: 540,
+    height: '86%',
+    maxHeight: 680,
+    borderRadius: 22,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  headerIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  headerSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  newChatBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  newChatText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 16,
+    gap: 12,
+  },
+  welcomeBox: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    gap: 8,
+  },
+  welcomeIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  welcomeTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  welcomeSub: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    maxWidth: 340,
+  },
+  promptsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 10,
+  },
+  promptChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  promptText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  msgWrap: {
+    gap: 8,
+    maxWidth: '90%',
+  },
+  msgWrapUser: {
+    alignSelf: 'flex-end',
+  },
+  msgWrapAI: {
+    alignSelf: 'flex-start',
+  },
+  bubble: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  bubbleText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  loadingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 13.5,
+    fontWeight: '500',
+  },
+  retryBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  retryText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  actionsList: {
+    gap: 8,
+  },
+  actionCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    gap: 6,
+  },
+  actionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  actionLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  decisionPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  decisionText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  actionTaskTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  actionSummary: {
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
+  diffRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+  },
+  diffText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  actionBtns: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 4,
+  },
+  cancelActionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  cancelActionText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  approveActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 9,
+  },
+  approveActionText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 14,
+  },
+  sendBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
