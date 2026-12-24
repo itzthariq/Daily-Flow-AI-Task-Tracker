@@ -1973,7 +1973,7 @@ export const AIPlannerScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setShowRegenerateConfirm(false)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.regenerateModalOverlay}>
           <BlurView intensity={64} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
           <View style={styles.regenerateBackdropDim} />
           <View style={[styles.modalCard, styles.regenerateConfirmCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.primary }]}>
@@ -2516,6 +2516,12 @@ const styles = StyleSheet.create({
     padding: 22,
     zIndex: 2,
     alignItems: 'stretch',
+  },
+  regenerateModalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
   },
   regenerateBackdropDim: {
     ...StyleSheet.absoluteFillObject,
