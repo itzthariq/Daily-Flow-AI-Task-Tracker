@@ -92,7 +92,7 @@ export function buildPlannerRequestPayload(
 
   // Include active tasks (Pending / In Progress) plus any tasks due on targetDate
   const relevantTasks = tasks
-    .filter((t) => t.status !== 'Completed' || t.due_date === targetDate)
+    .filter((t) => t.status !== 'Completed')
     .slice(0, 60)
     .map((t) => ({
       id: t.id,
