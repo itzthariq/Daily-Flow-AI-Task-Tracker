@@ -121,6 +121,7 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
   let shortBreakCount = 0;
   let lunchCount = 0;
   const scheduledTaskIds = new Set();
+  const scheduledPrayerNames = new Set();
   for (const item of parsed.schedule) {
     if (!item || typeof item !== 'object') {
       return 'Schedule contains an invalid entry.';
@@ -159,12 +160,13 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
     }
     if (item.type === 'prayer') {
       const match = (constraints.prayerTimes || []).find((p) => p.name === item.title);
-      if (!match || item.start_time !== match.time || endMin - startMin !== constraints.prayerDuration) return 'Prayer block "' + item.title + '" does not match verified timing and duration.';
+      if (match) scheduledPrayerNames.add(match.name);
+      if (!match || scheduledPrayerNames.has(match.name) || item.start_time !== match.time || endMin - startMin !== constraints.prayerDuration) return 'Prayer block "' + item.title + '" does not match verified timing and duration.';
     }
     seenSlots.push({ startMin, endMin, title: item.title, type: item.type });
   }
 
-  if ((constraints.prayerTimes || []).length && seenSlots.filter((slot) => slot.type === 'prayer').length !== 5) return 'The schedule must include all five verified prayer blocks.';
+  if ((constraints.prayerTimes || []).length && (seenSlots.filter((slot) => slot.type === 'prayer').length !== 5 || scheduledPrayerNames.size !== 5)) return 'The schedule must include all five verified prayer blocks.';
   seenSlots.sort((a, b) => a.startMin - b.startMin);
   for (let i = 1; i < seenSlots.length; i++) {
     if (seenSlots[i].startMin < seenSlots[i - 1].endMin) {
@@ -333,7 +335,7 @@ module.exports = async function handler(req, res) {
   const freeMinutes = Number.isInteger(dayRoutine.free_time_minutes) ? Math.max(0, Math.min(600, dayRoutine.free_time_minutes)) : 120;
   const dayStyle = ['focused', 'balanced', 'relaxed', 'productive'].includes(prefs.dayStyle) ? prefs.dayStyle : 'balanced';
   const routineType = ['office', 'freelancer', 'student', 'flexible'].includes(prefs.routineType) ? prefs.routineType : 'flexible';
-  if (timeToMinutes(wake) >= timeToMinutes(bed) || timeToMinutes(workStart) >= timeToMinutes(workEnd) || timeToMinutes(freeStart) >= timeToMinutes(freeEnd)) { res.status(400).json({ error: 'Routine contains invalid or overnight time ranges. Please review your routine settings.' }); return; }
+  if (timeToMinutes(wake) >= timeToMinutes(bed) || timeToMinutes(workStart) >= timeToMinutes(workEnd) || timeToMinutes(freeStart) >= timeToMinutes(freeEnd) || timeToMinutes(workStart) < timeToMinutes(wake) || timeToMinutes(workEnd) > timeToMinutes(bed) || timeToMinutes(freeStart) < timeToMinutes(wake) || timeToMinutes(freeEnd) > timeToMinutes(bed) || (timeToMinutes(workStart) < timeToMinutes(freeEnd) && timeToMinutes(freeStart) < timeToMinutes(workEnd))) { res.status(400).json({ error: 'Routine contains invalid or overnight time ranges. Please review your routine settings.' }); return; }
   const prayerOptions = body.prayer_preferences && typeof body.prayer_preferences === 'object' ? body.prayer_preferences : {};
   let prayerTimes = [];
   const prayerDuration = Number.isInteger(prayerOptions.block_duration_minutes) ? Math.max(5, Math.min(60, prayerOptions.block_duration_minutes)) : 15;
