@@ -235,9 +235,11 @@ export const FloatingAIAssistant: React.FC = () => {
       }
 
       updateActionDecision(messageId, action.id, 'approved');
-      const confirmation = action.action_type === 'reschedule_due_date'
-        ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
-        : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
+      const confirmation = action.action_type === 'update_task_title'
+        ? `Updated successfully: ${action.task_title} is now titled "${action.payload.new_title}".`
+        : action.action_type === 'reschedule_due_date'
+          ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
+          : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
       setMessages((prev) => [
         ...prev,
         {
