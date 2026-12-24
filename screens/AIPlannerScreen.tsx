@@ -77,6 +77,9 @@ export const AIPlannerScreen: React.FC = () => {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
+  const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
+  const [pickerHour, setPickerHour] = useState('07');
+  const [pickerMinute, setPickerMinute] = useState('00');
   const [instructions, setInstructions] = useState('');
   const [editMode, setEditMode] = useState(false);
 
@@ -128,6 +131,29 @@ export const AIPlannerScreen: React.FC = () => {
     () => aiPlans.map((p) => ({ date: p.date, status: p.status })).slice(0, 6),
     [aiPlans]
   );
+
+  const openRoutineTimePicker = (value: string, weekend: boolean, field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime') => {
+    const [hour = '07', minute = '00'] = value.split(':');
+    setPickerHour(hour);
+    setPickerMinute(minute);
+    setTimePickerTarget({ weekend, field });
+  };
+
+  const applyRoutineTimePicker = () => {
+    if (!timePickerTarget) return;
+    const value = `${pickerHour.padStart(2, '0')}:${pickerMinute.padStart(2, '0')}`;
+    if (timePickerTarget.weekend) {
+      updatePlannerPreferences({
+        weekendRoutine: {
+          ...plannerPreferences.weekendRoutine,
+          [timePickerTarget.field]: value,
+        },
+      });
+    } else {
+      updatePlannerPreferences({ [timePickerTarget.field]: value });
+    }
+    setTimePickerTarget(null);
+  };
 
   const handleSelectDate = (nextDate: string) => {
     setSelectedDate(nextDate);
@@ -559,15 +585,15 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.summaryText, { color: colors.textMuted }]}>
                   Select any combination, including weekends or every day.
                 </Text>
-                <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary, alignSelf: 'flex-end' }]} onPress={() => {
+                <TouchableOpacity style={[styles.routineContinueBtn, { backgroundColor: colors.primary }]} onPress={() => {
                   if (plannerPreferences.workDays.length === 0) {
                     showToast('Choose at least one working or study day.', 'error');
                     return;
                   }
                   setRoutineStep(2);
                 }}>
-                  <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
-                  <Ionicons name="arrow-forward" size={16} color={colors.white} />
+                  <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue to timings</Text>
+                  <Ionicons name="arrow-forward" size={17} color={colors.white} />
                 </TouchableOpacity>
               </>
             ) : (
@@ -584,9 +610,15 @@ export const AIPlannerScreen: React.FC = () => {
                   ] as const).map(([field, label, placeholder]) => (
                     <View style={styles.prefField} key={field}>
                       <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
-                      <TextInput style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
-                        value={plannerPreferences[field]} onChangeText={(value) => updatePlannerPreferences({ [field]: value })}
-                        placeholder={placeholder} placeholderTextColor={colors.textMuted} maxLength={5} />
+                      <View style={styles.timeInputRow}>
+                        <TextInput style={[styles.prefInput, styles.timeTextInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                          value={plannerPreferences[field]} onChangeText={(value) => updatePlannerPreferences({ [field]: value })}
+                          placeholder={placeholder} placeholderTextColor={colors.textMuted} maxLength={5} />
+                        <TouchableOpacity accessibilityLabel={`Pick ${label} time`} style={[styles.timePickerButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                          onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}>
+                          <Ionicons name="time-outline" size={17} color={colors.primary} />
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   ))}
                 </View>
@@ -640,10 +672,16 @@ export const AIPlannerScreen: React.FC = () => {
                     ] as const).map(([field, label, placeholder]) => (
                       <View style={styles.prefField} key={field}>
                         <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
-                        <TextInput style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
-                          value={plannerPreferences.weekendRoutine[field]} placeholder={placeholder} maxLength={5}
-                          onChangeText={(value) => updatePlannerPreferences({ weekendRoutine: { ...plannerPreferences.weekendRoutine, [field]: value } })}
-                          placeholderTextColor={colors.textMuted} />
+                        <View style={styles.timeInputRow}>
+                          <TextInput style={[styles.prefInput, styles.timeTextInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                            value={plannerPreferences.weekendRoutine[field]} placeholder={placeholder} maxLength={5}
+                            onChangeText={(value) => updatePlannerPreferences({ weekendRoutine: { ...plannerPreferences.weekendRoutine, [field]: value } })}
+                            placeholderTextColor={colors.textMuted} />
+                          <TouchableOpacity accessibilityLabel={`Pick weekend ${label} time`} style={[styles.timePickerButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                            onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
+                            <Ionicons name="time-outline" size={17} color={colors.primary} />
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     ))}
                   </View>
@@ -1777,6 +1815,57 @@ export const AIPlannerScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={!!timePickerTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTimePickerTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Choose a time</Text>
+              <TouchableOpacity onPress={() => setTimePickerTarget(null)}>
+                <Ionicons name="close" size={22} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Select the hour and minutes, or type a time directly in the field.</Text>
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Hour</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timePickerOptions}>
+              {Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')).map((hour) => (
+                <TouchableOpacity key={hour} style={[styles.breakChip, {
+                  backgroundColor: pickerHour === hour ? colors.primaryLight : colors.surfaceMuted,
+                  borderColor: pickerHour === hour ? colors.primaryBorder : colors.border,
+                }]} onPress={() => setPickerHour(hour)}>
+                  <Text style={[styles.breakChipText, { color: pickerHour === hour ? colors.primary : colors.textSecondary }]}>{hour}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Minutes</Text>
+            <View style={styles.breakPrefRow}>
+              {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((minute) => (
+                <TouchableOpacity key={minute} style={[styles.breakChip, {
+                  backgroundColor: pickerMinute === minute ? colors.primaryLight : colors.surfaceMuted,
+                  borderColor: pickerMinute === minute ? colors.primaryBorder : colors.border,
+                }]} onPress={() => setPickerMinute(minute)}>
+                  <Text style={[styles.breakChipText, { color: pickerMinute === minute ? colors.primary : colors.textSecondary }]}>{minute}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+              <Text style={[styles.timePickerPreview, { color: colors.text }]}>{pickerHour}:{pickerMinute}</Text>
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setTimePickerTarget(null)}>
+                <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={applyRoutineTimePicker}>
+                <Text style={[styles.approveBtnText, { color: colors.white }]}>Use this time</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -2069,6 +2158,44 @@ const styles = StyleSheet.create({
   statDiv: {
     width: 1,
     height: 22,
+  },
+  routineContinueBtn: {
+    width: '100%',
+    minHeight: 46,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    marginTop: 8,
+  },
+  timeInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  timeTextInput: {
+    flex: 1,
+  },
+  timePickerButton: {
+    width: 42,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timePickerOptions: {
+    gap: 7,
+    paddingVertical: 5,
+  },
+  timePickerPreview: {
+    fontSize: 24,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: 1,
   },
   reviewBar: {
     flexDirection: 'row',
