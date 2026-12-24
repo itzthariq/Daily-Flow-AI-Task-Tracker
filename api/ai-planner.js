@@ -380,7 +380,7 @@ module.exports = async function handler(req, res) {
     '11. If tasks do not fit, list them in unscheduled_tasks with a clear reason. Never move deadlines.',
     '12. If verified_prayer_times are present, add one type=prayer block for each prayer at its exact time and exact prayer_block_duration_minutes. Never infer or modify prayer times. These are calculated prayer start times, not mosque congregation times.',
     '13. If prayer timings are absent, do not add prayer blocks.',
-    '14. Follow extra instructions, but never violate sleep, protected free time, prayer blocks, or no-overlap rules.',
+    '14. Follow extra instructions and keep all non-prayer blocks inside waking hours. Prayer blocks must remain at verified times even when they require waking earlier or extending beyond the usual bedtime.',
   ].join('\n');
 
   const userPrompt = JSON.stringify({
