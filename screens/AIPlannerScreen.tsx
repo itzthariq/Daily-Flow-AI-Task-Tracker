@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import { useApp } from '../lib/AppContext';
 import {
   DailyAIPlan,
@@ -992,6 +993,7 @@ export const AIPlannerScreen: React.FC = () => {
             style={[
               styles.generateBtn,
               styles.generateBtnInlineStop,
+              showRegenerateConfirm && styles.generateBtnHighlighted,
               { backgroundColor: colors.primary },
 
             ]}
@@ -1972,7 +1974,9 @@ export const AIPlannerScreen: React.FC = () => {
         onRequestClose={() => setShowRegenerateConfirm(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
+          <View style={styles.modalDimLayer} />
+          <View style={[styles.modalCard, styles.regenerateConfirmCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.primary }]}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
             </Text>
@@ -1981,11 +1985,11 @@ export const AIPlannerScreen: React.FC = () => {
                 ? 'A new draft will be generated from your current tasks and routine. Your approved timetable stays saved unless the new draft is generated successfully.'
                 : 'There are no active tasks for this day. You can still generate a timetable with your routine, breaks and optional prayer timings.'}
             </Text>
-            <View style={styles.modalActions}>
+            <View style={[styles.modalActions, styles.regenerateModalActions]}>
               <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setShowRegenerateConfirm(false)}>
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
+              <TouchableOpacity style={[styles.modalSave, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
                 <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
               </TouchableOpacity>
             </View>
@@ -2491,6 +2495,50 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
+  },
+  modalOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
+    backgroundColor: 'rgba(8, 10, 20, 0.24)',
+  },
+  modalDimLayer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(8, 10, 20, 0.28)',
+  },
+  regenerateConfirmCard: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 380,
+    borderWidth: 1.5,
+    padding: 20,
+    zIndex: 2,
+  },
+  regenerateModalActions: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  regenerateContinueBtn: {
+    minWidth: 116,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    shadowColor: '#7662F6',
+    shadowOpacity: 0.42,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 8,
+  },
+  generateBtnHighlighted: {
+    borderWidth: 2,
+    borderColor: '#A99BFF',
+    shadowColor: '#7662F6',
+    shadowOpacity: 0.7,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
   },
   backdrop: {
     flex: 1,
