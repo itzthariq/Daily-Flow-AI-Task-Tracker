@@ -1977,10 +1977,15 @@ export const AIPlannerScreen: React.FC = () => {
           <BlurView intensity={64} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
           <View style={styles.regenerateBackdropDim} />
           <View style={[styles.modalCard, styles.regenerateConfirmCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.primary }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
-            </Text>
-            <Text style={[styles.modalSub, { color: colors.textMuted }]}>
+            <View style={styles.regenerateModalHeading}>
+              <View style={[styles.regenerateModalIcon, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="sparkles" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.modalTitle, styles.regenerateModalTitle, { color: colors.text }]}>
+                {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
+              </Text>
+            </View>
+            <Text style={[styles.modalSub, styles.regenerateModalDescription, { color: colors.textMuted }]}>
               {activePlan?.status === 'approved'
                 ? 'A new draft will be generated from your current tasks and routine. Your approved timetable stays saved unless the new draft is generated successfully.'
                 : 'There are no active tasks for this day. You can still generate a timetable with your routine, breaks and optional prayer timings.'}
@@ -2530,6 +2535,7 @@ const styles = StyleSheet.create({
   regenerateModalHeading: { alignItems: 'center', gap: 10 },
   regenerateModalIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   regenerateModalTitle: { textAlign: 'center', fontSize: 17 },
+  regenerateModalDescription: { textAlign: 'center', lineHeight: 18 },
   regenerateActionButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   regenerateModalActions: {
     justifyContent: 'center',
