@@ -717,7 +717,7 @@ export const FloatingAIAssistant: React.FC = () => {
                 onChangeText={(text) => {
                   setInputText(text);
                   const charsPerLine = Math.max(18, Math.floor((width - 150) / 7));
-                  const visualLines = text.split('\\n').reduce(
+                  const visualLines = text.split('\n').reduce(
                     (total, line) => total + Math.max(1, Math.ceil(line.length / charsPerLine)),
                     0
                   );
