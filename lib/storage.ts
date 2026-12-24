@@ -426,10 +426,7 @@ export async function persistAIPlans(plans: DailyAIPlan[]): Promise<void> {
 }
 
 export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
-  const raw = await readJSON<unknown>(
-    KEYS.PLANNER_PREFS,
-    DEFAULT_PLANNER_PREFERENCES
-  );
+  const raw = await readJSON<unknown>(KEYS.PLANNER_PREFS, null);
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_PLANNER_PREFERENCES };
   }
@@ -485,7 +482,9 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
       180
     ),
     version: 1,
-    onboardingCompleted: obj.onboardingCompleted === true,
+    // Existing installations already configured their routine; do not force them through onboarding.
+    onboardingCompleted:
+      typeof obj.onboardingCompleted === 'boolean' ? obj.onboardingCompleted : true,
     routineType,
     dayStyle,
     workDays: validDays.length ? validDays : defaults.workDays,
