@@ -80,7 +80,7 @@ function buildGeminiResponseSchema() {
             },
             type: {
               type: 'STRING',
-              enum: ['task', 'break', 'meal', 'free', 'routine'],
+              enum: ['task', 'break', 'meal', 'free', 'routine', 'prayer'],
             },
             reason: { type: 'STRING' },
           },
@@ -106,7 +106,7 @@ function buildGeminiResponseSchema() {
   };
 }
 
-function validateGeminiOutput(parsed, targetDate, validTaskIds) {
+function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}) {
   if (!parsed || typeof parsed !== 'object') {
     return 'AI returned an invalid JSON object.';
   }
@@ -118,6 +118,10 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds) {
   }
 
   const seenSlots = [];
+  let shortBreakCount = 0;
+  let lunchCount = 0;
+  const scheduledTaskIds = new Set();
+  const scheduledPrayerNames = new Set();
   for (const item of parsed.schedule) {
     if (!item || typeof item !== 'object') {
       return 'Schedule contains an invalid entry.';
@@ -131,7 +135,7 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds) {
       return `Schedule block end_time must be after start_time (${item.title}).`;
     }
     const duration = Number(item.duration_minutes);
-    if (!Number.isFinite(duration) || duration <= 0) {
+    if (!Number.isFinite(duration) || duration <= 0 || duration !== endMin - startMin) {
       return `Invalid duration for ${item.title}.`;
     }
     if (
@@ -140,9 +144,29 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds) {
     ) {
       return `Schedule referenced an unknown task_id (${item.task_id}).`;
     }
-    seenSlots.push({ startMin, endMin, title: item.title });
+    if (item.type === 'task') {
+      if (scheduledTaskIds.has(String(item.task_id))) return 'Task ' + item.task_id + ' was scheduled more than once.';
+      scheduledTaskIds.add(String(item.task_id));
+      if (startMin < constraints.wake || endMin > constraints.bed) return 'Task "' + item.title + '" is outside waking hours.';
+      if (startMin < constraints.freeEnd && endMin > constraints.freeStart) return 'Task "' + item.title + '" overlaps protected free time.';
+    }
+    if (item.type === 'break') {
+      shortBreakCount += 1;
+      if (shortBreakCount > constraints.breakCount || endMin - startMin !== constraints.breakDuration) return 'Short breaks do not match saved preferences.';
+    }
+    if (item.type === 'meal') {
+      lunchCount += 1;
+      if (lunchCount > 1 || constraints.lunchDuration === 0 || endMin - startMin !== constraints.lunchDuration) return 'Lunch block does not match saved preferences.';
+    }
+    if (item.type === 'prayer') {
+      const match = (constraints.prayerTimes || []).find((p) => p.name === item.title);
+      if (!match || scheduledPrayerNames.has(match.name) || item.start_time !== match.time || endMin - startMin !== constraints.prayerDuration) return 'Prayer block "' + item.title + '" does not match verified timing and duration.';
+      scheduledPrayerNames.add(match.name);
+    }
+    seenSlots.push({ startMin, endMin, title: item.title, type: item.type });
   }
 
+  if ((constraints.prayerTimes || []).length && (seenSlots.filter((slot) => slot.type === 'prayer').length !== 5 || scheduledPrayerNames.size !== 5)) return 'The schedule must include all five verified prayer blocks.';
   seenSlots.sort((a, b) => a.startMin - b.startMin);
   for (let i = 1; i < seenSlots.length; i++) {
     if (seenSlots[i].startMin < seenSlots[i - 1].endMin) {
@@ -153,6 +177,14 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds) {
   if (!Array.isArray(parsed.unscheduled_tasks)) {
     parsed.unscheduled_tasks = [];
   }
+  const representedTaskIds = new Set(scheduledTaskIds);
+  for (const item of parsed.unscheduled_tasks) {
+    if (item && typeof item.task_id === 'string' && validTaskIds.has(item.task_id)) representedTaskIds.add(item.task_id);
+  }
+  for (const taskId of validTaskIds) {
+    if (!representedTaskIds.has(taskId)) return 'Task ' + taskId + ' is missing from schedule and unscheduled_tasks.';
+  }
+
   if (!Array.isArray(parsed.recommendations)) {
     parsed.recommendations = [];
   }
@@ -163,6 +195,18 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds) {
   return null;
 }
 
+async function getVerifiedPrayerTimes(date, city, country) {
+  const parts = date.split('-'); const datePath = [parts[2], parts[1], parts[0]].join('-');
+  const url = new URL('https://api.aladhan.com/v1/timingsByCity/' + datePath);
+  url.searchParams.set('city', city); url.searchParams.set('country', country);
+  const response = await fetch(url.toString()); if (!response.ok) throw new Error('Prayer service unavailable');
+  const payload = await response.json(); const timings = payload && payload.data && payload.data.timings;
+  if (!payload || payload.code !== 200 || !timings) throw new Error('Prayer data unavailable');
+  return ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name) => {
+    const time = String(timings[name] || '').split(' ')[0]; if (!isValidTime(time)) throw new Error('Incomplete prayer timings');
+    return { name, time };
+  });
+}
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -260,7 +304,7 @@ module.exports = async function handler(req, res) {
           : null,
     }));
 
-  const validTaskIds = new Set(sanitizedTasks.map((t) => t.id));
+  const validTaskIds = new Set(sanitizedTasks.filter((t) => t.status !== 'Completed').map((t) => t.id));
   const prefs =
     body.preferences && typeof body.preferences === 'object'
       ? body.preferences
@@ -286,6 +330,30 @@ module.exports = async function handler(req, res) {
       ? Math.round(prefs.focusBlockMinutes)
       : 60;
 
+  const dayRoutine = body.day_routine && typeof body.day_routine === 'object' ? body.day_routine : {};
+  const wake = isValidTime(dayRoutine.wake_up_time) ? dayRoutine.wake_up_time : (isValidTime(prefs.wakeUpTime) ? prefs.wakeUpTime : '07:00');
+  const bed = isValidTime(dayRoutine.bed_time) ? dayRoutine.bed_time : (isValidTime(prefs.bedTime) ? prefs.bedTime : '23:00');
+  const workStart = isValidTime(dayRoutine.work_start_time) ? dayRoutine.work_start_time : '09:00';
+  const workEnd = isValidTime(dayRoutine.work_end_time) ? dayRoutine.work_end_time : '18:00';
+  const freeStart = isValidTime(dayRoutine.free_time_start) ? dayRoutine.free_time_start : '19:00';
+  const freeEnd = isValidTime(dayRoutine.free_time_end) ? dayRoutine.free_time_end : '21:00';
+  const breakCount = Number.isInteger(dayRoutine.break_count) ? Math.max(0, Math.min(10, dayRoutine.break_count)) : 3;
+  const breakDuration = Number.isInteger(dayRoutine.break_duration_minutes) ? Math.max(5, Math.min(60, dayRoutine.break_duration_minutes)) : 15;
+  const lunchDuration = Number.isInteger(dayRoutine.lunch_duration_minutes) ? Math.max(0, Math.min(180, dayRoutine.lunch_duration_minutes)) : 45;
+  const freeMinutes = Number.isInteger(dayRoutine.free_time_minutes) ? Math.max(0, Math.min(600, dayRoutine.free_time_minutes)) : 120;
+  const dayStyle = ['focused', 'balanced', 'relaxed', 'productive'].includes(prefs.dayStyle) ? prefs.dayStyle : 'balanced';
+  const routineType = ['office', 'freelancer', 'student', 'flexible'].includes(prefs.routineType) ? prefs.routineType : 'flexible';
+  if (timeToMinutes(wake) >= timeToMinutes(bed) || timeToMinutes(workStart) >= timeToMinutes(workEnd) || timeToMinutes(freeStart) >= timeToMinutes(freeEnd) || timeToMinutes(workStart) < timeToMinutes(wake) || timeToMinutes(workEnd) > timeToMinutes(bed) || timeToMinutes(freeStart) < timeToMinutes(wake) || timeToMinutes(freeEnd) > timeToMinutes(bed) || (timeToMinutes(workStart) < timeToMinutes(freeEnd) && timeToMinutes(freeStart) < timeToMinutes(workEnd))) { res.status(400).json({ error: 'Routine contains invalid or overnight time ranges. Please review your routine settings.' }); return; }
+  const prayerOptions = body.prayer_preferences && typeof body.prayer_preferences === 'object' ? body.prayer_preferences : {};
+  let prayerTimes = [];
+  const prayerDuration = Number.isInteger(prayerOptions.block_duration_minutes) ? Math.max(5, Math.min(60, prayerOptions.block_duration_minutes)) : 15;
+  if (prayerOptions.enabled === true) {
+    const city = typeof prayerOptions.city === 'string' ? prayerOptions.city.trim().slice(0, 80) : '';
+    const country = typeof prayerOptions.country === 'string' ? prayerOptions.country.trim().slice(0, 80) : '';
+    if (!city || !country) { res.status(400).json({ error: 'Enter your city and country to include verified prayer timings.' }); return; }
+    try { prayerTimes = await getVerifiedPrayerTimes(date, city, country); }
+    catch { res.status(503).json({ error: 'Verified prayer timings could not be retrieved for this city and date. Try again or generate without prayer scheduling.', code: 'PRAYER_TIMINGS_UNAVAILABLE' }); return; }
+  }
   const timezone =
     typeof body.timezone === 'string' && body.timezone.length <= 80
       ? body.timezone
@@ -297,30 +365,33 @@ module.exports = async function handler(req, res) {
 
   const systemInstruction = [
     'You are DailyFlow AI Planner, an expert personal productivity scheduler.',
-    'Create a realistic, balanced, conflict-free full-day schedule covering morning, afternoon, evening, and night wind-down within the user wake-up and bedtime window.',
+    'Create a realistic daily timetable using the supplied day_routine, tasks, and optional verified prayer timings.',
     'Rules:',
-    '1. Strictly output valid JSON matching the provided schema.',
-    '2. Every schedule entry MUST use 24-hour HH:mm start_time and end_time in local time, with zero overlapping slots and end_time > start_time.',
-    '3. duration_minutes must equal (end_time - start_time) in minutes.',
-    '4. For type="task", task_id MUST exactly match one of the provided task IDs. Never invent task IDs.',
-    '5. Prioritize overdue, Urgent, High priority, and tasks due today or with fixed due_time deadlines.',
-    '6. Respect estimated_minutes when provided; if null, estimate a realistic duration based on task title and description.',
-    '7. Include short breaks (type="break") between demanding focus blocks, realistic meal blocks (type="meal"), and evening/night rest or free time (type="free" or "routine") so the day is sustainable and not overloaded.',
-    '8. Put any pending/overdue tasks that cannot realistically fit into unscheduled_tasks with a clear reason.',
-    '9. Follow any additional user instructions carefully (e.g., appointments, keeping evenings free, scheduling difficult tasks in the morning, adding breaks).',
+    '1. Strictly output valid JSON matching the schema. Use local 24-hour HH:mm times.',
+    '2. No schedule blocks may overlap. duration_minutes must equal end_time minus start_time.',
+    '3. Task task_id values must exactly match supplied active task IDs. Never schedule completed tasks or invent tasks or IDs.',
+    '4. Task blocks must stay between wake_up_time and bed_time and must never overlap protected free_time_start to free_time_end.',
+    '5. Work start/end are preferred focus hours. Use other awake time only if needed, never intruding on protected free time.',
+    '6. Respect workdays, routine type, day style and user instructions. Non-workdays should be lighter unless requested otherwise.',
+    '7. Prioritize overdue, Urgent, High priority and nearest due dates/times. Due times are deadlines, not start times.',
+    '8. Respect estimated durations; if missing, estimate conservatively and explain the estimate.',
+    '9. Add no more than break_count short breaks, each break_duration_minutes. Add at most one lunch block of lunch_duration_minutes. If a preference is zero, do not add that block.',
+    '10. Protect free_time_minutes and the preferred free-time window. Leave realistic buffer time; do not fill every minute.',
+    '11. If tasks do not fit, list them in unscheduled_tasks with a clear reason. Never move deadlines.',
+    '12. If verified_prayer_times are present, add exactly five type=prayer blocks titled exactly Fajr, Dhuhr, Asr, Maghrib, and Isha. Use each exact supplied time and exact prayer_block_duration_minutes. Never infer or modify prayer times. These are calculated prayer start times, not mosque congregation times.',
+    '13. If prayer timings are absent, do not add prayer blocks.',
+    '14. Follow extra instructions and keep all non-prayer blocks inside waking hours. Prayer blocks must remain at verified times even when they require waking earlier or extending beyond the usual bedtime.',
   ].join('\n');
 
   const userPrompt = JSON.stringify({
     target_date: date,
     timezone,
-    preferences: {
-      wake_up_time: wakeUpTime,
-      bed_time: bedTime,
-      preferred_work_start: workStartTime,
-      preferred_work_end: workEndTime,
-      preferred_break_minutes: breakMinutes,
-      focus_block_minutes: focusBlockMinutes,
-    },
+    routine_type: routineType,
+    day_style: dayStyle,
+    is_workday: body.is_workday === true,
+    day_routine: { wake_up_time: wake, bed_time: bed, work_start_time: workStart, work_end_time: workEnd, free_time_start: freeStart, free_time_end: freeEnd, free_time_minutes: freeMinutes, break_count: breakCount, break_duration_minutes: breakDuration, lunch_duration_minutes: lunchDuration },
+    verified_prayer_times: prayerTimes,
+    prayer_block_duration_minutes: prayerDuration,
     additional_instructions: instructions || 'None',
     tasks: sanitizedTasks,
   });
@@ -397,14 +468,14 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      const validationErr = validateGeminiOutput(parsed, date, validTaskIds);
+      const validationErr = validateGeminiOutput(parsed, date, validTaskIds, { wake: timeToMinutes(wake), bed: timeToMinutes(bed), freeStart: timeToMinutes(freeStart), freeEnd: timeToMinutes(freeEnd), prayerTimes, prayerDuration, breakCount, breakDuration, lunchDuration });
       if (validationErr) {
         lastError = `AI output failed schedule validation: ${validationErr}`;
         lastStatus = 502;
         continue;
       }
 
-      res.status(200).json({ plan: parsed, model });
+      res.status(200).json({ plan: parsed, model, prayer_times: prayerTimes });
       return;
     } catch (err) {
       lastError =

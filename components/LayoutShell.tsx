@@ -71,7 +71,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
-
   const {
     activeRoute,
     setActiveRoute,
@@ -394,37 +393,39 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
           <View
             style={[
               styles.floatingBar,
-              Platform.OS === 'web' ? SHADOWS.floating : null,
+              SHADOWS.floating,
               {
-                backgroundColor:
-                  Platform.OS === 'web'
-                    ? colors.glassNav
-                    : isDark
-                    ? 'rgba(22, 25, 36, 0.62)'
-                    : 'rgba(255, 255, 255, 0.64)',
-                borderColor: colors.border,
+                // Solid, high-contrast dock surface; deliberately no transparency or blur.
+                backgroundColor: isDark ? '#292D40' : '#FFFFFF',
+                borderColor: isDark ? '#555B73' : '#D9DDEA',
+                borderWidth: 1,
+                zIndex: 20,
+                elevation: 18,
+                shadowColor: '#000000',
+                shadowOpacity: isDark ? 0.42 : 0.16,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 6 },
               },
-              webGlassStyle,
             ]}
           >
-            {Platform.OS !== 'web' ? (
-              <BlurView
-                intensity={52}
-                tint={isDark ? 'dark' : 'light'}
-                experimentalBlurMethod="dimezisBlurView"
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
-            {/* Subtle specular top highlight */}
             <View
               pointerEvents="none"
               style={[
                 StyleSheet.absoluteFill,
                 {
-                  borderRadius: 24,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.glassBorder,
-                  opacity: isDark ? 0.55 : 0.9,
+                  backgroundColor: isDark ? '#292D40' : '#FFFFFF',
+                  borderRadius: 22,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  borderRadius: 22,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#555B73' : '#D9DDEA',
                 },
               ]}
             />
@@ -443,13 +444,19 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   <View
                     style={[
                       styles.bottomIconPill,
-                      isActive && { backgroundColor: colors.primaryLight },
+                      item.route === 'AIPlanner' && styles.aiPlannerCircle,
+                      item.route === 'AIPlanner' && {
+                        backgroundColor: colors.primary,
+                        borderColor: isActive ? colors.white : colors.primary,
+                      },
+                      isActive && item.route !== 'AIPlanner' && { backgroundColor: colors.primaryLight },
+                      isActive && item.route === 'AIPlanner' && styles.aiPlannerCircleActive,
                     ]}
                   >
                     <Ionicons
                       name={(isActive ? item.activeIcon : item.icon) as any}
-                      size={19}
-                      color={isActive ? colors.primary : colors.textMuted}
+                      size={item.route === 'AIPlanner' ? 19 : 19}
+                      color={item.route === 'AIPlanner' ? colors.white : isActive ? colors.primary : colors.textMuted}
                     />
                     {badge > 0 ? (
                       <View
@@ -464,8 +471,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                     style={[
                       styles.bottomLabel,
                       {
-                        color: isActive ? colors.primary : colors.textMuted,
-                        fontWeight: isActive ? '700' : '500',
+                        color: item.route === 'AIPlanner' ? colors.primary : isActive ? colors.primary : colors.textMuted,
+                        fontWeight: item.route === 'AIPlanner' || isActive ? '700' : '500',
                       },
                     ]}
                     numberOfLines={1}
@@ -698,13 +705,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 5,
     paddingHorizontal: 6,
-    overflow: 'hidden',
+    overflow: 'visible',
   },
   bottomTab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1.5,
+  },
+  aiPlannerCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    marginTop: -11,
+    marginBottom: 1,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#7659ED',
+    shadowOpacity: 0.34,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 14,
+    zIndex: 5,
+  },
+  aiPlannerCircleActive: {
+    borderWidth: 2.5,
+    shadowOpacity: 0.48,
+    shadowRadius: 10,
+    elevation: 7,
   },
   bottomIconPill: {
     position: 'relative',

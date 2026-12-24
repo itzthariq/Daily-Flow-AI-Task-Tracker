@@ -18,6 +18,7 @@ const VALID_TYPES: ScheduleItemType[] = [
   'meal',
   'free',
   'routine',
+  'prayer',
 ];
 
 export function isValidHHMM(str: unknown): str is string {
@@ -84,13 +85,14 @@ export function buildPlannerRequestPayload(
   tasks: Task[],
   categories: Category[],
   preferences: PlannerPreferences,
-  instructions: string
+  instructions: string,
+  prayerOptions?: { enabled: boolean; city?: string; country?: string; durationMinutes?: number }
 ) {
   const catMap = new Map(categories.map((c) => [c.id, c.category_name]));
 
   // Include active tasks (Pending / In Progress) plus any tasks due on targetDate
   const relevantTasks = tasks
-    .filter((t) => t.status !== 'Completed' || t.due_date === targetDate)
+    .filter((t) => t.status !== 'Completed')
     .slice(0, 60)
     .map((t) => ({
       id: t.id,
@@ -111,12 +113,26 @@ export function buildPlannerRequestPayload(
     timezone = 'Local';
   }
 
-  return {
-    date: targetDate,
-    timezone,
-    preferences,
-    instructions: instructions.trim(),
-    tasks: relevantTasks,
+  const dayOfWeek = new Date(targetDate + 'T12:00:00Z').getUTCDay();
+  const useWeekendRoutine = preferences.weekendRoutineEnabled && (dayOfWeek === 0 || dayOfWeek === 6);
+  const dayRoutine = useWeekendRoutine ? preferences.weekendRoutine : {
+    wakeUpTime: preferences.wakeUpTime, bedTime: preferences.bedTime,
+    workStartTime: preferences.workStartTime, workEndTime: preferences.workEndTime,
+    freeTimeStartTime: preferences.freeTimeStartTime, freeTimeEndTime: preferences.freeTimeEndTime,
+    freeTimeMinutes: preferences.freeTimeMinutes, breakCount: preferences.breakCount,
+    breakMinutes: preferences.breakMinutes, lunchBreakMinutes: preferences.lunchBreakMinutes,
+  };
+  return { date: targetDate, timezone, preferences,
+    day_routine: {
+      wake_up_time: dayRoutine.wakeUpTime, bed_time: dayRoutine.bedTime,
+      work_start_time: dayRoutine.workStartTime, work_end_time: dayRoutine.workEndTime,
+      free_time_start: dayRoutine.freeTimeStartTime, free_time_end: dayRoutine.freeTimeEndTime,
+      free_time_minutes: dayRoutine.freeTimeMinutes, break_count: dayRoutine.breakCount,
+      break_duration_minutes: dayRoutine.breakMinutes, lunch_duration_minutes: dayRoutine.lunchBreakMinutes,
+    },
+    is_workday: preferences.workDays.includes(dayOfWeek),
+    prayer_preferences: prayerOptions && prayerOptions.enabled ? { enabled: true, city: prayerOptions.city || '', country: prayerOptions.country || '', block_duration_minutes: prayerOptions.durationMinutes || 15 } : { enabled: false },
+    instructions: instructions.trim(), tasks: relevantTasks,
   };
 }
 
@@ -168,7 +184,8 @@ export function validateAndNormalizeAIPlan(
   raw: unknown,
   expectedDate: string,
   allTasks: Task[],
-  instructions: string
+  instructions: string,
+  constraints?: { wakeUpTime?: string; bedTime?: string; freeTimeStartTime?: string; freeTimeEndTime?: string; breakCount?: number; breakDuration?: number; lunchDuration?: number; prayerTimes?: Array<{ name: string; time: string; duration_minutes: number }> }
 ): { valid: boolean; error?: string; plan?: DailyAIPlan } {
   if (!raw || typeof raw !== 'object') {
     return { valid: false, error: 'AI response is empty or malformed.' };
@@ -224,6 +241,7 @@ export function validateAndNormalizeAIPlan(
         };
       }
       linkedTask = taskMap.get(taskId);
+      if (linkedTask?.status === 'Completed') return { valid: false, error: 'Completed tasks cannot be added to a daily schedule.' };
     }
 
     const priority: Priority = PRIORITY_OPTIONS.includes(
@@ -257,6 +275,41 @@ export function validateAndNormalizeAIPlan(
     (a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time)
   );
 
+  // Enforce awake hours and protected free time independently of AI output.
+  const wake = constraints?.wakeUpTime && isValidHHMM(constraints.wakeUpTime) ? timeToMinutes(constraints.wakeUpTime) : null;
+  const bed = constraints?.bedTime && isValidHHMM(constraints.bedTime) ? timeToMinutes(constraints.bedTime) : null;
+  const freeStart = constraints?.freeTimeStartTime && isValidHHMM(constraints.freeTimeStartTime) ? timeToMinutes(constraints.freeTimeStartTime) : null;
+  const freeEnd = constraints?.freeTimeEndTime && isValidHHMM(constraints.freeTimeEndTime) ? timeToMinutes(constraints.freeTimeEndTime) : null;
+  for (const block of normalizedSchedule) {
+    const start = timeToMinutes(block.start_time); const end = timeToMinutes(block.end_time);
+    if (block.type !== 'prayer' && wake !== null && bed !== null && (start < wake || end > bed)) return { valid: false, error: 'Schedule block "' + block.title + '" falls outside your wake-up and bedtime window.' };
+    if (block.type === 'task' && freeStart !== null && freeEnd !== null && start < freeEnd && end > freeStart) return { valid: false, error: 'Task "' + block.title + '" overlaps your protected free-time window.' };
+    if (block.type === 'prayer' && !constraints?.prayerTimes?.length) return { valid: false, error: 'AI added a prayer block without verified prayer timings being enabled.' };
+  }
+  let shortBreakCount = 0;
+  let lunchCount = 0;
+  const seenPrayerNames = new Set<string>();
+  const seenTaskIds = new Set<string>();
+  for (const block of normalizedSchedule) {
+    if (block.type === 'task' && block.task_id) {
+      if (seenTaskIds.has(block.task_id)) return { valid: false, error: 'A task appears more than once in the schedule.' };
+      seenTaskIds.add(block.task_id);
+    }
+    if (block.type === 'break') {
+      shortBreakCount += 1;
+      if (shortBreakCount > (constraints?.breakCount ?? 10) || block.duration_minutes !== constraints?.breakDuration) return { valid: false, error: 'Short breaks do not match your saved preferences.' };
+    }
+    if (block.type === 'meal') {
+      lunchCount += 1;
+      if (lunchCount > 1 || !constraints?.lunchDuration || block.duration_minutes !== constraints.lunchDuration) return { valid: false, error: 'Lunch block does not match your saved preferences.' };
+    }
+    if (block.type === 'prayer') {
+      const verified = constraints?.prayerTimes?.find((p) => p.name === block.title);
+      if (!verified || seenPrayerNames.has(verified.name) || block.start_time !== verified.time || block.duration_minutes !== verified.duration_minutes) return { valid: false, error: 'Prayer block does not match verified prayer timings.' };
+      seenPrayerNames.add(verified.name);
+    }
+  }
+  if ((constraints?.prayerTimes?.length || 0) > 0 && (normalizedSchedule.filter((b) => b.type === 'prayer').length !== 5 || seenPrayerNames.size !== 5)) return { valid: false, error: 'The schedule must include all five verified prayer blocks.' };
   // Reject overlapping schedule slots
   for (let i = 1; i < normalizedSchedule.length; i++) {
     const prev = normalizedSchedule[i - 1];
@@ -328,6 +381,7 @@ export async function generateAIDailyPlan(params: {
   categories: Category[];
   preferences: PlannerPreferences;
   instructions: string;
+  prayerOptions?: { enabled: boolean; city?: string; country?: string; durationMinutes?: number };
   signal?: AbortSignal;
 }): Promise<{ ok: true; plan: DailyAIPlan } | { ok: false; error: string; offline?: boolean }> {
   if (!checkIsOnline()) {
@@ -353,7 +407,8 @@ export async function generateAIDailyPlan(params: {
     params.tasks,
     params.categories,
     params.preferences,
-    params.instructions
+    params.instructions,
+    params.prayerOptions
   );
 
   try {
@@ -379,7 +434,8 @@ export async function generateAIDailyPlan(params: {
       data?.plan,
       params.date,
       params.tasks,
-      params.instructions
+      params.instructions,
+      { wakeUpTime: payload.day_routine.wake_up_time, bedTime: payload.day_routine.bed_time, freeTimeStartTime: payload.day_routine.free_time_start, freeTimeEndTime: payload.day_routine.free_time_end, breakCount: payload.day_routine.break_count, breakDuration: payload.day_routine.break_duration_minutes, lunchDuration: payload.day_routine.lunch_duration_minutes, prayerTimes: Array.isArray(data?.prayer_times) ? data.prayer_times.map((p: { name: string; time: string }) => ({ ...p, duration_minutes: params.prayerOptions?.durationMinutes || 15 })) : [] }
     );
 
     if (!validated.valid || !validated.plan) {
@@ -422,6 +478,7 @@ export function swapAdjacentScheduleBlocks(
   const secondIdx = Math.max(idx, swapIdx);
   const first = sorted[firstIdx];
   const second = sorted[secondIdx];
+  if (first.type === 'prayer' || second.type === 'prayer') return sorted;
 
   const slotStart = timeToMinutes(first.start_time);
   const gap = Math.max(
@@ -456,6 +513,7 @@ export function moveBlockToTime(
   }
   const target = schedule.find((b) => b.id === blockId);
   if (!target) return { ok: false, error: 'Schedule item not found.' };
+  if (target.type === 'prayer') return { ok: false, error: 'Verified prayer blocks cannot be moved.' };
 
   const startMin = timeToMinutes(newStartTime);
   const endMin = startMin + target.duration_minutes;
