@@ -378,8 +378,8 @@ module.exports = async function handler(req, res) {
   ];
   let locationMatch = null;
   for (const userText of userMessages) {
-    const labelledCity = userText.match(/\\bcity\\s*(?:is|:|=)\\s*([^,;\\n]+(?:,\\s*[^;\\n]+)?)/i);
-    const labelledCountry = userText.match(/\\bcountry\\s*(?:is|:|=)\\s*([^,;\\n]+)/i);
+    const labelledCity = userText.match(/\bcity\s*(?:is|:|=)\s*([^,;\n]+)/i);
+    const labelledCountry = userText.match(/\bcountry\s*(?:is|:|=)\s*([^,;\n]+)/i);
     if (labelledCity && labelledCountry) {
       const city = labelledCity[1].trim().replace(/[.]+$/, '');
       const countryRaw = labelledCountry[1].trim().replace(/[.]+$/, '');
@@ -388,14 +388,16 @@ module.exports = async function handler(req, res) {
       continue;
     }
     for (const [alias, canonical] of countryAliases) {
-      const countryPattern = new RegExp('\\\\b' + alias.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\b', 'i');
+      const countryPattern = new RegExp('\\b' + alias.replace(/ /g, '\\s+') + '\\b', 'i');
       const countryFound = countryPattern.exec(userText);
       if (!countryFound) continue;
       const before = userText.slice(0, countryFound.index);
       const after = userText.slice(countryFound.index + countryFound[0].length);
-      const rawCity = (before.match(/(?:^|[,;&\\-]|\\band\\b|\\bin\\b|\\bat\\b)\\s*([A-Za-z][A-Za-z .'-]{1,70})\\s*$/i)?.[1]
-        || after.match(/^\\s*(?:[,;&\\-]|\\band\\b)?\\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
-        || '').trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\\s+/i, '').replace(/[,.;&\\-]+$/, '').trim();
+      const rawCity = (
+        before.match(/(?:^|[,;&-]|\band\b|\bin\b|\bat\b)\s*([A-Za-z][A-Za-z .'-]{1,70})\s*$/i)?.[1]
+        || after.match(/^\s*(?:[,;&-]|\band\b)?\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
+        || ''
+      ).trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\s+/i, '').replace(/[,.;&-]+$/, '').trim();
       if (rawCity && !/^(?:prayer|prayers|salah|salat|namaz|times?)$/i.test(rawCity)) {
         locationMatch = [userText, rawCity, canonical];
       }
@@ -418,36 +420,85 @@ module.exports = async function handler(req, res) {
       String(prayerDate.getUTCMonth() + 1).padStart(2, '0'),
       prayerDate.getUTCFullYear(),
     ].join('-');
-    const prayerUrl = new URL(`https://api.aladhan.com/v1/timingsByCity/${datePath}`);
-    prayerUrl.searchParams.set('city', locationMatch[1].trim());
-    prayerUrl.searchParams.set('country', locationMatch[2].trim());
-    try {
-      const prayerResponse = await fetch(prayerUrl.toString(), {
-        signal: AbortSignal.timeout(7000),
+    const city = locationMatch[1].trim();
+    const country = locationMatch[2].trim();
+
+    const requestJson = async (url) => {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(4500),
         headers: { Accept: 'application/json' },
       });
-      const prayerPayload = await prayerResponse.json().catch(() => ({}));
-      if (prayerResponse.ok && prayerPayload?.code === 200 && prayerPayload?.data?.timings) {
-        const t = prayerPayload.data.timings;
-        prayerTimes = {
-          city: locationMatch[1].trim(),
-          country: locationMatch[2].trim(),
-          date: datePath,
-          dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][prayerDate.getUTCDay()],
-          isFriday: prayerDate.getUTCDay() === 5,
-          method: prayerPayload?.data?.meta?.method?.name || 'API location default',
-          timezone: prayerPayload?.data?.meta?.timezone || '',
-          Fajr: String(t.Fajr || '').slice(0, 5),
-          Dhuhr: String(t.Dhuhr || '').slice(0, 5),
-          Asr: String(t.Asr || '').slice(0, 5),
-          Maghrib: String(t.Maghrib || '').slice(0, 5),
-          Isha: String(t.Isha || '').slice(0, 5),
-        };
-      } else {
-        prayerTimesError = 'The prayer-time service could not find timings for that city and date.';
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.code !== 200 || !payload?.data?.timings) {
+        throw new Error(payload?.status || payload?.message || 'Prayer service request failed');
+      }
+      return payload.data;
+    };
+    const toPrayerTimes = (data) => {
+      const t = data.timings || {};
+      const required = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      if (required.some((key) => typeof t[key] !== 'string' || !/^\d{2}:\d{2}/.test(t[key]))) {
+        throw new Error('Prayer service returned incomplete timing data');
+      }
+      return {
+        city,
+        country,
+        date: datePath,
+        dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][prayerDate.getUTCDay()],
+        isFriday: prayerDate.getUTCDay() === 5,
+        method: data?.meta?.method?.name || 'API location default',
+        timezone: data?.meta?.timezone || '',
+        Fajr: String(t.Fajr).slice(0, 5),
+        Dhuhr: String(t.Dhuhr).slice(0, 5),
+        Asr: String(t.Asr).slice(0, 5),
+        Maghrib: String(t.Maghrib).slice(0, 5),
+        Isha: String(t.Isha).slice(0, 5),
+      };
+    };
+
+    try {
+      // AlAdhan's city lookup can fail for places its geocoder cannot resolve.
+      // Fall back to coordinates from Open-Meteo, then use AlAdhan's coordinate endpoint.
+      const cityUrl = new URL('https://api.aladhan.com/v1/timingsByCity/' + datePath);
+      cityUrl.searchParams.set('city', city);
+      cityUrl.searchParams.set('country', country);
+      try {
+        prayerTimes = toPrayerTimes(await requestJson(cityUrl.toString()));
+      } catch (cityError) {
+        const geoUrl = new URL('https://geocoding-api.open-meteo.com/v1/search');
+        geoUrl.searchParams.set('name', city);
+        geoUrl.searchParams.set('count', '10');
+        geoUrl.searchParams.set('language', 'en');
+        geoUrl.searchParams.set('format', 'json');
+        const geoResponse = await fetch(geoUrl.toString(), {
+          signal: AbortSignal.timeout(4500),
+          headers: { Accept: 'application/json' },
+        });
+        const geoPayload = await geoResponse.json().catch(() => null);
+        const expectedCountry = ({
+          India: 'IN', 'United States': 'US', 'United Kingdom': 'GB',
+          Canada: 'CA', Australia: 'AU', 'United Arab Emirates': 'AE',
+          'Saudi Arabia': 'SA', Pakistan: 'PK', Bangladesh: 'BD',
+          'Sri Lanka': 'LK', Singapore: 'SG', Malaysia: 'MY',
+          Indonesia: 'ID', Turkey: 'TR', Qatar: 'QA', Kuwait: 'KW',
+          'South Africa': 'ZA',
+        })[country];
+        const match = Array.isArray(geoPayload?.results)
+          ? geoPayload.results.find((place) => !expectedCountry || place.country_code === expectedCountry)
+          : null;
+        if (!geoResponse.ok || !match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) {
+          throw cityError;
+        }
+        const coordinateUrl = new URL('https://api.aladhan.com/v1/timings/' + datePath);
+        coordinateUrl.searchParams.set('latitude', String(match.latitude));
+        coordinateUrl.searchParams.set('longitude', String(match.longitude));
+        prayerTimes = toPrayerTimes(await requestJson(coordinateUrl.toString()));
+        prayerTimes.city = match.name || city;
+        prayerTimes.country = match.country || country;
+        prayerTimes.timezone = prayerTimes.timezone || match.timezone || '';
       }
     } catch {
-      prayerTimesError = 'The prayer-time service is temporarily unavailable.';
+      prayerTimesError = 'Verified prayer timings could not be retrieved for this location and date. Please try again later.';
     }
   }
 
