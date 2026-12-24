@@ -357,10 +357,15 @@ module.exports = async function handler(req, res) {
     },
   ];
 
-  const configuredModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const modelCandidates = Array.from(
-    new Set([configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'])
-  );
+ const configuredModel =
+  process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
+const modelCandidates = Array.from(
+  new Set([
+    configuredModel,
+    'gemini-3.5-flash-lite'
+  ])
+);
 
   let lastError = 'Failed to reach AI Assistant.';
   let lastStatus = 502;
