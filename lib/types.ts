@@ -321,6 +321,7 @@ export interface ProposedTaskAction {
   payload: {
     title?: string;
     description?: string;
+    category_id?: string;
     priority?: Priority;
     due_date?: string;
     due_time?: string;
