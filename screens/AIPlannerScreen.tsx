@@ -664,7 +664,7 @@ export const AIPlannerScreen: React.FC = () => {
                     <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Back</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={async () => {
-                    const validTime = (value: string) => /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+                    const validTime = (value: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
                     const toMinutes = (value: string) => {
                       const [hours, minutes] = value.split(':').map(Number);
                       return hours * 60 + minutes;
