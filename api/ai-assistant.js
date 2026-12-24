@@ -101,7 +101,7 @@ function buildAssistantResponseSchema() {
   };
 }
 
-function validateAndCleanOutput(parsed, validTaskIds) {
+function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
   if (!parsed || typeof parsed !== 'object') {
     return { error: 'AI returned an invalid JSON object.' };
   }
@@ -338,20 +338,20 @@ module.exports = async function handler(req, res) {
     ...rawHistory.map((entry) => typeof entry?.text === 'string' ? entry.text : ''),
     message,
   ].join(' ');
-  const prayerIntent = /\\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\\b/i.test(conversationText);
-  const currentCityCountry = message.match(/^\\s*([A-Za-z][A-Za-z .'-]{1,39})\\s*,\\s*([A-Za-z][A-Za-z .'-]{1,39})\\s*$/);
-  const mentionedCityCountry = message.match(/\\b(?:in|for|at)\\s+([A-Za-z][A-Za-z .'-]{1,39})\\s*,\\s*([A-Za-z][A-Za-z .'-]{1,39})/i);
+  const prayerIntent = /\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\b/i.test(conversationText);
+  const currentCityCountry = message.match(/^\s*([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})\s*$/);
+  const mentionedCityCountry = message.match(/\b(?:in|for|at)\s+([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})/i);
   const locationMatch = currentCityCountry || mentionedCityCountry;
   let prayerTimes = null;
   let prayerTimesError = null;
 
   if (prayerIntent && locationMatch) {
     const prayerDate = new Date(
-      typeof ctx.today === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(ctx.today)
+      typeof ctx.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ctx.today)
         ? ctx.today + 'T12:00:00Z'
         : new Date().toISOString()
     );
-    if (/\\b(tomorrow|next day)\\b/i.test(conversationText)) {
+    if (/\b(tomorrow|next day)\b/i.test(conversationText)) {
       prayerDate.setUTCDate(prayerDate.getUTCDate() + 1);
     }
     const datePath = [
@@ -516,7 +516,7 @@ const modelCandidates = Array.from(
         continue;
       }
 
-      const validated = validateAndCleanOutput(parsed, validTaskIds);
+      const validated = validateAndCleanOutput(parsed, validTaskIds, validCategoryIds);
       if (validated.error) {
         lastError = validated.error;
         lastStatus = 502;
