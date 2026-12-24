@@ -707,13 +707,18 @@ export const FloatingAIAssistant: React.FC = () => {
                     backgroundColor: colors.surfaceMuted,
                     borderColor: colors.border,
                     color: colors.text,
+                    height: inputHeight,
+                    minHeight: 42,
+                    maxHeight: 112,
                   },
                 ]}
                 value={inputText}
                 onChangeText={setInputText}
-                multiline
+                multiline={true}
+                numberOfLines={3}
                 blurOnSubmit={false}
                 textAlignVertical="top"
+                scrollEnabled={true}
                 onContentSizeChange={(event) =>
                   setInputHeight(Math.max(40, Math.min(120, event.nativeEvent.contentSize.height)))
                 }
@@ -1009,9 +1014,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    height: inputHeight,
-    minHeight: 40,
-    maxHeight: 120,
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 14,
