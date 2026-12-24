@@ -569,6 +569,21 @@ export const AIPlannerScreen: React.FC = () => {
             </View>
 
             <View style={styles.prefsGrid}>
+              {([
+                ['freeTimeStartTime', 'Free time starts'],
+                ['freeTimeEndTime', 'Free time ends'],
+              ] as const).map(([field, label]) => (
+                <View style={styles.prefField} key={field}>
+                  <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
+                  <TextInput
+                    style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                    value={plannerPreferences[field]}
+                    onChangeText={(value) => updatePlannerPreferences({ [field]: value })}
+                    placeholder="19:00"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                </View>
+              ))}
               <View style={styles.prefField}>
                 <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Free time (minutes/day)</Text>
                 <TextInput
@@ -633,6 +648,8 @@ export const AIPlannerScreen: React.FC = () => {
                   ['bedTime', 'Weekend bedtime'],
                   ['workStartTime', 'Weekend work start'],
                   ['workEndTime', 'Weekend work end'],
+                  ['freeTimeStartTime', 'Weekend free time starts'],
+                  ['freeTimeEndTime', 'Weekend free time ends'],
                 ] as const).map(([field, label]) => (
                   <View style={styles.prefField} key={field}>
                     <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
