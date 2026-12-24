@@ -847,6 +847,41 @@ export const AIPlannerScreen: React.FC = () => {
           ))}
         </ScrollView>
 
+        <View style={[styles.prayerOptionsCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+          <TouchableOpacity style={styles.prayerToggleRow} onPress={() => setIncludePrayerTimes((value) => !value)}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Include prayer timings?</Text>
+              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Optional. Retrieve verified timings for this date and reserve time for each prayer.</Text>
+            </View>
+            <View style={[styles.prayerSwitch, { backgroundColor: includePrayerTimes ? colors.primary : colors.border }]}>
+              <View style={[styles.prayerSwitchThumb, { alignSelf: includePrayerTimes ? 'flex-end' : 'flex-start', backgroundColor: colors.white }]} />
+            </View>
+          </TouchableOpacity>
+          {includePrayerTimes ? (
+            <>
+              <View style={styles.prefsGrid}>
+                <View style={styles.prefField}>
+                  <Text style={[styles.prefLabel, { color: colors.textMuted }]}>City</Text>
+                  <TextInput style={[styles.prefInput, { backgroundColor: colors.solidSurface, borderColor: colors.border, color: colors.text }]} value={prayerCity} onChangeText={setPrayerCity} placeholder="e.g. Namakkal" placeholderTextColor={colors.textMuted} />
+                </View>
+                <View style={styles.prefField}>
+                  <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Country</Text>
+                  <TextInput style={[styles.prefInput, { backgroundColor: colors.solidSurface, borderColor: colors.border, color: colors.text }]} value={prayerCountry} onChangeText={setPrayerCountry} placeholder="e.g. India" placeholderTextColor={colors.textMuted} />
+                </View>
+              </View>
+              <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Prayer block duration</Text>
+              <View style={styles.breakPrefRow}>
+                {[10, 15, 20, 30].map((minutes) => (
+                  <TouchableOpacity key={minutes} style={[styles.breakChip, { backgroundColor: prayerDurationMinutes === minutes ? colors.primaryLight : colors.solidSurface, borderColor: prayerDurationMinutes === minutes ? colors.primaryBorder : colors.border }]} onPress={() => setPrayerDurationMinutes(minutes)}>
+                    <Text style={[styles.breakChipText, { color: prayerDurationMinutes === minutes ? colors.primary : colors.textSecondary }]}>{minutes} min</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Uses calculated prayer start times, not mosque jamaat/iqamah times. Prayer blocks may fall before your usual wake-up time.</Text>
+            </>
+          ) : null}
+        </View>
+
         {!online ? (
           <View
             style={[
