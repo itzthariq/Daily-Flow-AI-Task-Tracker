@@ -1181,6 +1181,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           await deleteTask(target.id);
           return true;
         }
+        if (action.action_type === 'update_task_title' && action.payload.new_title) {
+          const expectedTitle = action.payload.new_title.trim();
+          const updated = await updateTask(target.id, { title: expectedTitle });
+          const saved = tasksRef.current.find((task) => task.id === target.id);
+          return !!updated && updated.title === expectedTitle &&
+            !!saved && saved.title === expectedTitle;
+        }
         if (
           action.action_type === 'update_priority' &&
           action.payload.priority
