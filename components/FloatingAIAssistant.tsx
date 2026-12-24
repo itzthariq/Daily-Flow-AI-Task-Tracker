@@ -177,6 +177,16 @@ export const FloatingAIAssistant: React.FC = () => {
         proposed_actions: res.actions,
       };
       setMessages((prev) => [...prev, aiMsg]);
+    } catch (error) {
+      setLastFailedPrompt(trimmed);
+      const errMsg: AssistantMessage = {
+        id: generateId('msg'),
+        role: 'assistant',
+        text: 'Unable to connect to the AI Assistant. Please check your internet connection and try again.',
+        timestamp: new Date().toISOString(),
+        isError: true,
+      };
+      setMessages((prev) => [...prev, errMsg]);
     } finally {
       inFlightRef.current = false;
       setSending(false);
