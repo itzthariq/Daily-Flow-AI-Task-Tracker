@@ -489,6 +489,8 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
     routineType,
     dayStyle,
     workDays: validDays.length ? validDays : defaults.workDays,
+    freeTimeStartTime: validHHMM(obj.freeTimeStartTime, defaults.freeTimeStartTime),
+    freeTimeEndTime: validHHMM(obj.freeTimeEndTime, defaults.freeTimeEndTime),
     freeTimeMinutes: boundedNumber(obj.freeTimeMinutes, defaults.freeTimeMinutes, 0, 600),
     breakCount: boundedNumber(obj.breakCount, defaults.breakCount, 0, 10),
     lunchBreakMinutes: boundedNumber(
@@ -506,6 +508,8 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
         weekendDefaults.workStartTime
       ),
       workEndTime: validHHMM(rawWeekend.workEndTime, weekendDefaults.workEndTime),
+      freeTimeStartTime: validHHMM(rawWeekend.freeTimeStartTime, weekendDefaults.freeTimeStartTime),
+      freeTimeEndTime: validHHMM(rawWeekend.freeTimeEndTime, weekendDefaults.freeTimeEndTime),
       freeTimeMinutes: boundedNumber(
         rawWeekend.freeTimeMinutes,
         weekendDefaults.freeTimeMinutes,
