@@ -432,7 +432,7 @@ export async function generateAIDailyPlan(params: {
       params.date,
       params.tasks,
       params.instructions,
-      { wakeUpTime: payload.day_routine.wake_up_time, bedTime: payload.day_routine.bed_time, freeTimeStartTime: payload.day_routine.free_time_start, freeTimeEndTime: payload.day_routine.free_time_end, breakCount: payload.day_routine.break_count, breakDuration: payload.day_routine.break_duration_minutes, lunchDuration: payload.day_routine.lunch_duration_minutes, prayerTimes: Array.isArray(data?.prayer_times) ? data.prayer_times.map((p: { name: string; time: string }) => ({ ...p, duration_minutes: payload.prayer_preferences.block_duration_minutes })) : [] }
+      { wakeUpTime: payload.day_routine.wake_up_time, bedTime: payload.day_routine.bed_time, freeTimeStartTime: payload.day_routine.free_time_start, freeTimeEndTime: payload.day_routine.free_time_end, breakCount: payload.day_routine.break_count, breakDuration: payload.day_routine.break_duration_minutes, lunchDuration: payload.day_routine.lunch_duration_minutes, prayerTimes: Array.isArray(data?.prayer_times) ? data.prayer_times.map((p: { name: string; time: string }) => ({ ...p, duration_minutes: params.prayerOptions?.durationMinutes || 15 })) : [] }
     );
 
     if (!validated.valid || !validated.plan) {
