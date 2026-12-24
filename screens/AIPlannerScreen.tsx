@@ -489,7 +489,7 @@ export const AIPlannerScreen: React.FC = () => {
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Let's build your daily routine
             </Text>
-            <Text style={[styles.actionHint, { color: colors.textMuted }]}>
+            <Text style={[styles.summaryText, { color: colors.textMuted }]}>
               Tell DailyFlow how your day usually works. You can change these preferences anytime.
             </Text>
 
