@@ -486,7 +486,7 @@ export const AIPlannerScreen: React.FC = () => {
           </ScrollView>
         ) : null}
 
-        {!plannerPreferences.onboardingCompleted ? (
+        {!plannerPreferences.onboardingCompleted || prefsOpen ? (
           <View style={[styles.prefsBox, { borderTopColor: colors.borderLight }]}>
             <View style={styles.overviewTop}>
               <View style={{ flex: 1 }}>
@@ -700,6 +700,8 @@ export const AIPlannerScreen: React.FC = () => {
                       await updatePlannerPreferences({ weekendRoutineEnabled: false });
                     }
                     await updatePlannerPreferences({ onboardingCompleted: true });
+                    setPrefsOpen(false);
+                    setRoutineStep(1);
                     showToast('Your daily routine has been saved.');
                   }}>
                     <Text style={[styles.approveBtnText, { color: colors.white }]}>Save routine & continue</Text>
@@ -710,161 +712,23 @@ export const AIPlannerScreen: React.FC = () => {
           </View>
         ) : null}
 
-        {/* Collapsible Routine Preferences */}
-        <TouchableOpacity
-          style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]}
-          onPress={() => setPrefsOpen((v) => !v)}
-        >
-          <View style={styles.prefsToggleLeft}>
-            <Ionicons
-              name="time-outline"
-              size={15}
-              color={colors.textSecondary}
-            />
-            <Text
-              style={[styles.prefsSummary, { color: colors.textSecondary }]}
-            >
-              Routine: {plannerPreferences.wakeUpTime}–
-              {plannerPreferences.bedTime} • Work{' '}
-              {plannerPreferences.workStartTime}–
-              {plannerPreferences.workEndTime} • Free{' '}
-              {plannerPreferences.freeTimeStartTime}–
-              {plannerPreferences.freeTimeEndTime} •{' '}
-              {plannerPreferences.breakCount} breaks
-            </Text>
-          </View>
-          <Ionicons
-            name={prefsOpen ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={colors.textMuted}
-          />
-        </TouchableOpacity>
-
-        {prefsOpen ? (
-          <View style={[styles.prefsBox, { borderTopColor: colors.borderLight }]}>
-            <View style={styles.prefsGrid}>
-              <View style={styles.prefField}>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
-                  Wake-up
-                </Text>
-                <TextInput
-                  style={[
-                    styles.prefInput,
-                    {
-                      backgroundColor: colors.surfaceMuted,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={plannerPreferences.wakeUpTime}
-                  onChangeText={(v) =>
-                    updatePlannerPreferences({ wakeUpTime: v })
-                  }
-                  placeholder="07:00"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
-              <View style={styles.prefField}>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
-                  Bedtime
-                </Text>
-                <TextInput
-                  style={[
-                    styles.prefInput,
-                    {
-                      backgroundColor: colors.surfaceMuted,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={plannerPreferences.bedTime}
-                  onChangeText={(v) => updatePlannerPreferences({ bedTime: v })}
-                  placeholder="23:00"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
-              <View style={styles.prefField}>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
-                  Work Start
-                </Text>
-                <TextInput
-                  style={[
-                    styles.prefInput,
-                    {
-                      backgroundColor: colors.surfaceMuted,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={plannerPreferences.workStartTime}
-                  onChangeText={(v) =>
-                    updatePlannerPreferences({ workStartTime: v })
-                  }
-                  placeholder="09:00"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
-              <View style={styles.prefField}>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
-                  Work End
-                </Text>
-                <TextInput
-                  style={[
-                    styles.prefInput,
-                    {
-                      backgroundColor: colors.surfaceMuted,
-                      borderColor: colors.border,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={plannerPreferences.workEndTime}
-                  onChangeText={(v) =>
-                    updatePlannerPreferences({ workEndTime: v })
-                  }
-                  placeholder="18:00"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
-            </View>
-            <View style={styles.breakPrefRow}>
-              <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
-                Preferred Break:
+        {plannerPreferences.onboardingCompleted ? (
+          <TouchableOpacity
+            style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]}
+            onPress={() => {
+              setRoutineStep(1);
+              setWeekendExpanded(plannerPreferences.weekendRoutineEnabled);
+              setPrefsOpen((value) => !value);
+            }}
+          >
+            <View style={styles.prefsToggleLeft}>
+              <Ionicons name="time-outline" size={15} color={colors.textSecondary} />
+              <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>
+                Edit daily routine · {plannerPreferences.dayStyle} · {plannerPreferences.breakCount} breaks
               </Text>
-              {BREAK_PRESETS.map((bm) => {
-                const active = plannerPreferences.breakMinutes === bm;
-                return (
-                  <TouchableOpacity
-                    key={bm}
-                    style={[
-                      styles.breakChip,
-                      {
-                        backgroundColor: active
-                          ? colors.primaryLight
-                          : colors.surfaceMuted,
-                        borderColor: active
-                          ? colors.primaryBorder
-                          : colors.border,
-                      },
-                    ]}
-                    onPress={() =>
-                      updatePlannerPreferences({ breakMinutes: bm })
-                    }
-                  >
-                    <Text
-                      style={[
-                        styles.breakChipText,
-                        {
-                          color: active ? colors.primary : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {bm}m
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
             </View>
-          </View>
+            <Ionicons name={prefsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
+          </TouchableOpacity>
         ) : null}
       </View>
 
