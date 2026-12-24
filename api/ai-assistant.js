@@ -93,6 +93,7 @@ function buildAssistantResponseSchema() {
               nullable: true,
             },
             description: { type: 'STRING', nullable: true },
+            category_id: { type: 'STRING', nullable: true },
           },
         },
       },
@@ -168,6 +169,19 @@ function validateAndCleanOutput(parsed, validTaskIds) {
     ) {
       continue;
     }
+    if (act.action_type === 'create_task') {
+      if (
+        typeof act.category_id !== 'string' ||
+        !validCategoryIds.has(act.category_id) ||
+        !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority) ||
+        typeof act.due_date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date) ||
+        typeof act.due_time !== 'string' ||
+        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time)
+      ) {
+        continue;
+      }
+    }
     if (
       act.action_type === 'update_duration' &&
       (typeof act.estimated_minutes !== 'number' ||
@@ -224,6 +238,7 @@ function validateAndCleanOutput(parsed, validTaskIds) {
         typeof act.description === 'string'
           ? act.description.trim().slice(0, 300)
           : null,
+      category_id: typeof act.category_id === 'string' ? act.category_id : null,
     });
   }
 
@@ -319,6 +334,7 @@ module.exports = async function handler(req, res) {
       status: ['Pending', 'In Progress', 'Completed'].includes(t.status)
         ? t.status
         : 'Pending',
+      category_id: typeof t.category_id === 'string' ? t.category_id.slice(0, 80) : null,
       due_date: typeof t.due_date === 'string' ? t.due_date.slice(0, 10) : '',
       due_time: typeof t.due_time === 'string' ? t.due_time.slice(0, 5) : '',
       estimated_minutes:
@@ -328,6 +344,8 @@ module.exports = async function handler(req, res) {
     }));
 
   const validTaskIds = new Set(sanitizedTasks.map((t) => t.id));
+  const sanitizedCategories = (Array.isArray(ctx.categories) ? ctx.categories : []).slice(0, 40).filter((category) => category && typeof category.id === 'string' && typeof category.name === 'string').map((category) => ({ id: category.id.slice(0, 80), name: category.name.slice(0, 60), description: typeof category.description === 'string' ? category.description.slice(0, 160) : '' }));
+  const validCategoryIds = new Set(sanitizedCategories.map((category) => category.id));
 
   const rawHistory = Array.isArray(body.history)
     ? body.history.slice(-MAX_HISTORY)
@@ -348,20 +366,22 @@ module.exports = async function handler(req, res) {
 
   const systemInstruction = [
     'You are DailyFlow AI Assistant, a calm, concise personal productivity coach embedded inside DailyFlow.',
-    'You receive the user’s current screen context (Home, Tasks, Calendar, or AIPlanner), relevant task records, and productivity summary.',
-    'Capabilities:',
-    '- Answer questions clearly using ONLY the provided real task data (never invent tasks or statistics).',
-    '- Identify overdue, urgent, and high-priority items and explain workload distribution.',
-    '- Recommend what to work on next, realistic schedules, priority adjustments, or breaking large tasks into subtasks.',
-    '- Propose concrete task changes ONLY in proposed_actions so the user can review and explicitly approve or cancel them.',
-    '- When the user explicitly asks to delete, remove, or clear a specific task, create a delete_task proposed_action for the exact matching task_id in context.tasks; do not merely say you cannot delete it.
-    - Deletion must always be represented as a proposed_action and must never happen directly in chat. The user must approve the delete_task action in the UI.
-    - For delete_task, set task_id to the exact matching task ID, task_title to its exact title, field_label to 'Delete task', current_value to its current status, and proposed_value to 'Delete permanently'.
-    - For create_task, include due_time when the user specifies a time, using 24-hour HH:mm format; preserve it alongside due_date.
-    - Never suggest deleting tasks unless the user specifically asks to delete or clean up a task.',
-    '- When proposing changes to an existing task, use its exact task_id from context.tasks and state accurate current_value and proposed_value.',
-    '- Keep replies clear, friendly, structured, and mobile-friendly (concise paragraphs or short bullets).',
-  ].join('\n');
+    'Use only the supplied task and category data. Never invent tasks, category IDs, availability, or statistics.',
+    'Every task mutation must be returned only as a proposed_action. Never create, update, reschedule, or delete anything directly. The user must explicitly approve each action in the UI.',
+    'For a new-task request, gather all details before proposing create_task:',
+    '- Understand the task title and description from the user request.',
+    '- Category: automatically choose the best matching existing category using its name and description when the match is clear. If no category is a reasonable fit, ask the user which existing category to use and do not propose an action yet.',
+    '- Priority: if the user has not explicitly specified a priority, ask them to choose Low, Medium, High, or Urgent. Do not silently assume Medium.',
+    '- Date and time: if the user did not specify them, estimate a suitable date and time by checking existing non-completed tasks, their due dates/times and estimated durations. Avoid overlaps. Prefer a realistic daytime slot; if availability cannot be established, ask the user rather than inventing a free slot.',
+    '- Estimate a reasonable duration when possible and include it in the proposal.',
+    '- If any required detail is missing or ambiguous, ask a concise follow-up question in reply and return an empty proposed_actions array.',
+    '- When all required details are known, return exactly one create_task action with task_title, category_id (must be one of context.categories[].id), priority, due_date (YYYY-MM-DD), due_time (24-hour HH:mm), estimated_minutes, description, summary, field_label, current_value, and proposed_value.',
+    '- Include category name, priority, date, time, and estimated duration in the reply so the user can review the full proposal before approving.',
+    'For changes to existing tasks, use the exact task_id from context.tasks and accurate current/proposed values.',
+    'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
+    'For rescheduling, include both due_date and due_time when the user specifies a time.',
+    'Keep replies concise, friendly, and mobile-friendly.',
+  ].join('\\n');
 
   const contextEnvelope = JSON.stringify({
     screen: typeof ctx.screen === 'string' ? ctx.screen : 'Home',
@@ -369,6 +389,7 @@ module.exports = async function handler(req, res) {
     selected_date: typeof ctx.selected_date === 'string' ? ctx.selected_date : '',
     summary_metrics: ctx.summary_metrics || {},
     ai_plan: ctx.ai_plan || null,
+    categories: sanitizedCategories,
     tasks: sanitizedTasks,
   });
 
