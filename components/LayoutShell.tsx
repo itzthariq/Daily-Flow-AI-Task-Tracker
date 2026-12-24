@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   sidebar: {
     width: 244,
     borderRightWidth: 1,
-    overflow: 'visible',
+    overflow: 'hidden',
   },
   sidebarInner: {
     flex: 1,
