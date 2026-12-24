@@ -177,16 +177,6 @@ export const FloatingAIAssistant: React.FC = () => {
         proposed_actions: res.actions,
       };
       setMessages((prev) => [...prev, aiMsg]);
-    } catch (error) {
-      setLastFailedPrompt(trimmed);
-      const errMsg: AssistantMessage = {
-        id: generateId('msg'),
-        role: 'assistant',
-        text: 'Unable to connect to the AI Assistant. Please check your internet connection and try again.',
-        timestamp: new Date().toISOString(),
-        isError: true,
-      };
-      setMessages((prev) => [...prev, errMsg]);
     } finally {
       inFlightRef.current = false;
       setSending(false);
@@ -216,10 +206,29 @@ export const FloatingAIAssistant: React.FC = () => {
     action: ProposedTaskAction
   ) => {
     if (action.decision !== 'pending') return;
-    const ok = await applyAssistantAction(action);
-    if (ok) {
+    try {
+      const ok = await applyAssistantAction(action);
+      if (!ok) {
+        showToast('Could not apply this change. The task was not updated.', 'error');
+        return;
+      }
+
       updateActionDecision(messageId, action.id, 'approved');
-      showToast(`Applied: ${action.field_label}`);
+      const confirmation = action.action_type === 'reschedule_due_date'
+        ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
+        : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: generateId('assistant'),
+          role: 'assistant',
+          text: confirmation,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      showToast('Task updated successfully');
+    } catch (error) {
+      showToast('Could not apply this change. Please try again.', 'error');
     }
   };
 
