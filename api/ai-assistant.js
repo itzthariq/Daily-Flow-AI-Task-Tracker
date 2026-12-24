@@ -359,20 +359,46 @@ module.exports = async function handler(req, res) {
     message,
   ].join(' ');
   const prayerIntent = /\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\b/i.test(conversationText);
-  // Reuse the latest city/country supplied in any user turn in this conversation.
-  // Accept both "Namakkal, India" and "India, Namakkal".
-  const knownCountries = new Set(['india', 'united states', 'usa', 'us', 'united kingdom', 'uk', 'canada', 'australia', 'pakistan', 'bangladesh', 'sri lanka', 'uae', 'united arab emirates', 'saudi arabia', 'qatar', 'kuwait', 'singapore', 'malaysia', 'indonesia', 'turkey', 'south africa']);
-  const userMessages = [...rawHistory.filter((entry) => entry?.role === 'user' && typeof entry.text === 'string').map((entry) => entry.text), message];
+  // Resolve common city/country formats from the latest explicit user-provided location.
+  // Examples: "Namakkal, India", "India and Namakkal", "Namakkal & India",
+  // "Namakkal - Tamil Nadu - India", "city: Namakkal; country: India".
+  const countryAliases = [
+    ['united arab emirates', 'United Arab Emirates'], ['united states', 'United States'],
+    ['united kingdom', 'United Kingdom'], ['south africa', 'South Africa'],
+    ['saudi arabia', 'Saudi Arabia'], ['sri lanka', 'Sri Lanka'],
+    ['bangladesh', 'Bangladesh'], ['pakistan', 'Pakistan'], ['india', 'India'],
+    ['canada', 'Canada'], ['australia', 'Australia'], ['singapore', 'Singapore'],
+    ['malaysia', 'Malaysia'], ['indonesia', 'Indonesia'], ['turkey', 'Turkey'],
+    ['qatar', 'Qatar'], ['kuwait', 'Kuwait'], ['uae', 'United Arab Emirates'],
+    ['usa', 'United States'], ['uk', 'United Kingdom'],
+  ];
+  const userMessages = [
+    ...rawHistory.filter((entry) => entry?.role === 'user' && typeof entry.text === 'string').map((entry) => entry.text),
+    message,
+  ];
   let locationMatch = null;
   for (const userText of userMessages) {
-    const pairPattern = /\b([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})\b/g;
-    let pair;
-    while ((pair = pairPattern.exec(userText)) !== null) {
-      const first = pair[1].trim();
-      const second = pair[2].trim();
-      if (knownCountries.has(second.toLowerCase())) locationMatch = [pair[0], first, second];
-      else if (knownCountries.has(first.toLowerCase())) locationMatch = [pair[0], second, first];
-      else locationMatch = [pair[0], first, second];
+    const labelledCity = userText.match(/\\bcity\\s*(?:is|:|=)\\s*([^,;\\n]+(?:,\\s*[^;\\n]+)?)/i);
+    const labelledCountry = userText.match(/\\bcountry\\s*(?:is|:|=)\\s*([^,;\\n]+)/i);
+    if (labelledCity && labelledCountry) {
+      const city = labelledCity[1].trim().replace(/[.]+$/, '');
+      const countryRaw = labelledCountry[1].trim().replace(/[.]+$/, '');
+      const country = countryAliases.find(([alias]) => alias === countryRaw.toLowerCase())?.[1] || countryRaw;
+      locationMatch = [userText, city, country];
+      continue;
+    }
+    for (const [alias, canonical] of countryAliases) {
+      const countryPattern = new RegExp('\\\\b' + alias.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&') + '\\\\b', 'i');
+      const countryFound = countryPattern.exec(userText);
+      if (!countryFound) continue;
+      const before = userText.slice(0, countryFound.index);
+      const after = userText.slice(countryFound.index + countryFound[0].length);
+      const rawCity = (before.match(/(?:^|[,;&\\-]|\\band\\b|\\bin\\b|\\bat\\b)\\s*([A-Za-z][A-Za-z .'-]{1,70})\\s*$/i)?.[1]
+        || after.match(/^\\s*(?:[,;&\\-]|\\band\\b)?\\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
+        || '').trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\\s+/i, '').replace(/[,.;&\\-]+$/, '').trim();
+      if (rawCity && !/^(?:prayer|prayers|salah|salat|namaz|times?)$/i.test(rawCity)) {
+        locationMatch = [userText, rawCity, canonical];
+      }
     }
   }
   let prayerTimes = null;
