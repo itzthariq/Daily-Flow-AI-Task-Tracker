@@ -135,7 +135,7 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
       return `Schedule block end_time must be after start_time (${item.title}).`;
     }
     const duration = Number(item.duration_minutes);
-    if (!Number.isFinite(duration) || duration <= 0) {
+    if (!Number.isFinite(duration) || duration <= 0 || duration !== endMin - startMin) {
       return `Invalid duration for ${item.title}.`;
     }
     if (
@@ -160,8 +160,8 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
     }
     if (item.type === 'prayer') {
       const match = (constraints.prayerTimes || []).find((p) => p.name === item.title);
-      if (match) scheduledPrayerNames.add(match.name);
       if (!match || scheduledPrayerNames.has(match.name) || item.start_time !== match.time || endMin - startMin !== constraints.prayerDuration) return 'Prayer block "' + item.title + '" does not match verified timing and duration.';
+      scheduledPrayerNames.add(match.name);
     }
     seenSlots.push({ startMin, endMin, title: item.title, type: item.type });
   }
