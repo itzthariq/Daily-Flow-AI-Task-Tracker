@@ -292,6 +292,12 @@ export function normalizeAssistantResponse(
         payload.due_date = a.due_date;
       }
       if (
+        typeof a.due_time === 'string' &&
+        /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)
+      ) {
+        payload.due_time = a.due_time;
+      }
+      if (
         typeof a.estimated_minutes === 'number' &&
         a.estimated_minutes > 0
       ) {
