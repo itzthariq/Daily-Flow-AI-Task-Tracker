@@ -710,10 +710,19 @@ export const FloatingAIAssistant: React.FC = () => {
                     height: inputHeight,
                     minHeight: 42,
                     maxHeight: 112,
+                    ...(Platform.OS === 'web' ? ({ whiteSpace: 'pre-wrap', overflowY: 'auto', resize: 'none' } as any) : {}),
                   },
                 ]}
                 value={inputText}
-                onChangeText={setInputText}
+                onChangeText={(text) => {
+                  setInputText(text);
+                  const charsPerLine = Math.max(18, Math.floor((width - 150) / 7));
+                  const visualLines = text.split('\\n').reduce(
+                    (total, line) => total + Math.max(1, Math.ceil(line.length / charsPerLine)),
+                    0
+                  );
+                  setInputHeight(Math.min(112, Math.max(42, visualLines * 20 + 18)));
+                }}
                 multiline={true}
                 numberOfLines={3}
                 blurOnSubmit={false}
@@ -1005,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
