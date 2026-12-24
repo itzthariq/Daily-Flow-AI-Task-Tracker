@@ -177,6 +177,14 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
   if (!Array.isArray(parsed.unscheduled_tasks)) {
     parsed.unscheduled_tasks = [];
   }
+  const representedTaskIds = new Set(scheduledTaskIds);
+  for (const item of parsed.unscheduled_tasks) {
+    if (item && typeof item.task_id === 'string' && validTaskIds.has(item.task_id)) representedTaskIds.add(item.task_id);
+  }
+  for (const taskId of validTaskIds) {
+    if (!representedTaskIds.has(taskId)) return 'Task ' + taskId + ' is missing from schedule and unscheduled_tasks.';
+  }
+
   if (!Array.isArray(parsed.recommendations)) {
     parsed.recommendations = [];
   }
@@ -296,7 +304,7 @@ module.exports = async function handler(req, res) {
           : null,
     }));
 
-  const validTaskIds = new Set(sanitizedTasks.map((t) => t.id));
+  const validTaskIds = new Set(sanitizedTasks.filter((t) => t.status !== 'Completed').map((t) => t.id));
   const prefs =
     body.preferences && typeof body.preferences === 'object'
       ? body.preferences
@@ -361,7 +369,7 @@ module.exports = async function handler(req, res) {
     'Rules:',
     '1. Strictly output valid JSON matching the schema. Use local 24-hour HH:mm times.',
     '2. No schedule blocks may overlap. duration_minutes must equal end_time minus start_time.',
-    '3. Task task_id values must exactly match supplied task IDs. Never invent tasks or IDs.',
+    '3. Task task_id values must exactly match supplied active task IDs. Never schedule completed tasks or invent tasks or IDs.',
     '4. Task blocks must stay between wake_up_time and bed_time and must never overlap protected free_time_start to free_time_end.',
     '5. Work start/end are preferred focus hours. Use other awake time only if needed, never intruding on protected free time.',
     '6. Respect workdays, routine type, day style and user instructions. Non-workdays should be lighter unless requested otherwise.',
