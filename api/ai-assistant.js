@@ -397,7 +397,7 @@ module.exports = async function handler(req, res) {
         before.match(/(?:^|[,;&-]|\band\b|\bin\b|\bat\b)\s*([A-Za-z][A-Za-z .'-]{1,70})\s*$/i)?.[1]
         || after.match(/^\s*(?:[,;&-]|\band\b)?\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
         || ''
-      ).trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\s+/i, '').replace(/[,.;&-]+$/, '').trim();
+      ).trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\s+/i, '').replace(/\s+(?:and|in|at)$/i, '').replace(/[,.;&-]+$/, '').trim();
       if (rawCity && !/^(?:prayer|prayers|salah|salat|namaz|times?)$/i.test(rawCity)) {
         locationMatch = [userText, rawCity, canonical];
       }
