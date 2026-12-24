@@ -1,0 +1,442 @@
+// Vercel Serverless Function: Secure Gemini API Proxy for DailyFlow AI Productivity Assistant
+// Reads GEMINI_API_KEY strictly from process.env on the server. Never exposed to clients.
+
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 15;
+const MAX_BODY_BYTES = 65_536;
+const MAX_HISTORY = 14;
+const MAX_TASKS = 60;
+
+const rateBuckets = new Map();
+
+function checkRateLimit(clientKey) {
+  const now = Date.now();
+  const entry = rateBuckets.get(clientKey);
+  if (!entry || now - entry.windowStart > RATE_WINDOW_MS) {
+    rateBuckets.set(clientKey, { windowStart: now, count: 1 });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= RATE_MAX_REQUESTS) {
+    const retryAfterSec = Math.ceil(
+      (RATE_WINDOW_MS - (now - entry.windowStart)) / 1000
+    );
+    return { allowed: false, retryAfterSec: Math.max(1, retryAfterSec) };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+const ALLOWED_ACTION_TYPES = new Set([
+  'update_priority',
+  'reschedule_due_date',
+  'update_status',
+  'update_duration',
+  'add_subtasks',
+  'create_task',
+  'delete_task',
+]);
+
+function buildAssistantResponseSchema() {
+  return {
+    type: 'OBJECT',
+    required: ['reply', 'proposed_actions'],
+    properties: {
+      reply: { type: 'STRING' },
+      proposed_actions: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          required: [
+            'action_type',
+            'task_id',
+            'task_title',
+            'summary',
+            'field_label',
+            'current_value',
+            'proposed_value',
+          ],
+          properties: {
+            action_type: {
+              type: 'STRING',
+              enum: [
+                'update_priority',
+                'reschedule_due_date',
+                'update_status',
+                'update_duration',
+                'add_subtasks',
+                'create_task',
+                'delete_task',
+              ],
+            },
+            task_id: { type: 'STRING', nullable: true },
+            task_title: { type: 'STRING' },
+            summary: { type: 'STRING' },
+            field_label: { type: 'STRING' },
+            current_value: { type: 'STRING' },
+            proposed_value: { type: 'STRING' },
+            priority: {
+              type: 'STRING',
+              enum: ['Low', 'Medium', 'High', 'Urgent'],
+              nullable: true,
+            },
+            due_date: { type: 'STRING', nullable: true },
+            status: {
+              type: 'STRING',
+              enum: ['Pending', 'In Progress', 'Completed'],
+              nullable: true,
+            },
+            estimated_minutes: { type: 'INTEGER', nullable: true },
+            subtasks: {
+              type: 'ARRAY',
+              items: { type: 'STRING' },
+              nullable: true,
+            },
+            description: { type: 'STRING', nullable: true },
+          },
+        },
+      },
+    },
+  };
+}
+
+function validateAndCleanOutput(parsed, validTaskIds) {
+  if (!parsed || typeof parsed !== 'object') {
+    return { error: 'AI returned an invalid JSON object.' };
+  }
+  if (typeof parsed.reply !== 'string' || !parsed.reply.trim()) {
+    return { error: 'AI returned an empty reply.' };
+  }
+
+  const cleanActions = [];
+  const rawActions = Array.isArray(parsed.proposed_actions)
+    ? parsed.proposed_actions
+    : [];
+
+  for (const act of rawActions.slice(0, 8)) {
+    if (!act || typeof act !== 'object') continue;
+    if (!ALLOWED_ACTION_TYPES.has(act.action_type)) continue;
+
+    const taskId =
+      typeof act.task_id === 'string' && act.task_id.trim()
+        ? act.task_id.trim()
+        : null;
+
+    if (act.action_type !== 'create_task') {
+      if (!taskId || !validTaskIds.has(taskId)) {
+        continue; // Ignore hallucinated task IDs safely
+      }
+    }
+
+    if (
+      act.action_type === 'update_priority' &&
+      !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority)
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'update_status' &&
+      !['Pending', 'In Progress', 'Completed'].includes(act.status)
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'reschedule_due_date' &&
+      (typeof act.due_date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date))
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'update_duration' &&
+      (typeof act.estimated_minutes !== 'number' ||
+        act.estimated_minutes <= 0 ||
+        act.estimated_minutes > 480)
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'add_subtasks' &&
+      (!Array.isArray(act.subtasks) || act.subtasks.length === 0)
+    ) {
+      continue;
+    }
+
+    cleanActions.push({
+      action_type: act.action_type,
+      task_id: act.action_type === 'create_task' ? null : taskId,
+      task_title:
+        typeof act.task_title === 'string' && act.task_title.trim()
+          ? act.task_title.trim().slice(0, 160)
+          : 'Task',
+      summary:
+        typeof act.summary === 'string'
+          ? act.summary.trim().slice(0, 220)
+          : '',
+      field_label:
+        typeof act.field_label === 'string'
+          ? act.field_label.trim().slice(0, 60)
+          : 'Change',
+      current_value:
+        typeof act.current_value === 'string'
+          ? act.current_value.trim().slice(0, 120)
+          : '—',
+      proposed_value:
+        typeof act.proposed_value === 'string'
+          ? act.proposed_value.trim().slice(0, 140)
+          : '',
+      priority: act.priority || null,
+      due_date: act.due_date || null,
+      status: act.status || null,
+      estimated_minutes:
+        typeof act.estimated_minutes === 'number'
+          ? Math.round(act.estimated_minutes)
+          : null,
+      subtasks: Array.isArray(act.subtasks)
+        ? act.subtasks
+            .filter((s) => typeof s === 'string' && s.trim())
+            .map((s) => s.trim().slice(0, 140))
+            .slice(0, 8)
+        : null,
+      description:
+        typeof act.description === 'string'
+          ? act.description.trim().slice(0, 300)
+          : null,
+    });
+  }
+
+  return {
+    data: {
+      reply: parsed.reply.trim(),
+      proposed_actions: cleanActions,
+    },
+  };
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed. Use POST.' });
+    return;
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || !apiKey.trim()) {
+    res.status(503).json({
+      error:
+        'AI Assistant is not configured on the server (GEMINI_API_KEY missing).',
+      code: 'MISSING_API_KEY',
+    });
+    return;
+  }
+
+  const forwarded = req.headers['x-forwarded-for'];
+  const clientIp = Array.isArray(forwarded)
+    ? forwarded[0]
+    : typeof forwarded === 'string'
+    ? forwarded.split(',')[0].trim()
+    : req.socket?.remoteAddress || 'unknown';
+
+  const rate = checkRateLimit(clientIp);
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSec));
+    res.status(429).json({
+      error: `Too many requests. Please wait ${rate.retryAfterSec}s and try again.`,
+      code: 'RATE_LIMITED',
+    });
+    return;
+  }
+
+  const body = req.body;
+  if (!body || typeof body !== 'object') {
+    res.status(400).json({ error: 'Invalid JSON request body.' });
+    return;
+  }
+
+  const serializedSize = Buffer.byteLength(JSON.stringify(body), 'utf8');
+  if (serializedSize > MAX_BODY_BYTES) {
+    res.status(413).json({
+      error: 'Request payload exceeds maximum allowed size.',
+      code: 'PAYLOAD_TOO_LARGE',
+    });
+    return;
+  }
+
+  const message =
+    typeof body.message === 'string' ? body.message.trim().slice(0, 1000) : '';
+  if (!message) {
+    res.status(400).json({ error: 'Message is required.' });
+    return;
+  }
+
+  const ctx =
+    body.context && typeof body.context === 'object' ? body.context : {};
+  const rawTasks = Array.isArray(ctx.tasks) ? ctx.tasks.slice(0, MAX_TASKS) : [];
+  const sanitizedTasks = rawTasks
+    .filter(
+      (t) =>
+        t &&
+        typeof t === 'object' &&
+        typeof t.id === 'string' &&
+        typeof t.title === 'string'
+    )
+    .map((t) => ({
+      id: String(t.id).slice(0, 80),
+      title: String(t.title).slice(0, 180),
+      category: typeof t.category === 'string' ? t.category.slice(0, 50) : 'None',
+      priority: ['Low', 'Medium', 'High', 'Urgent'].includes(t.priority)
+        ? t.priority
+        : 'Medium',
+      status: ['Pending', 'In Progress', 'Completed'].includes(t.status)
+        ? t.status
+        : 'Pending',
+      due_date: typeof t.due_date === 'string' ? t.due_date.slice(0, 10) : '',
+      due_time: typeof t.due_time === 'string' ? t.due_time.slice(0, 5) : '',
+      estimated_minutes:
+        typeof t.estimated_minutes === 'number' && t.estimated_minutes > 0
+          ? Math.round(t.estimated_minutes)
+          : null,
+    }));
+
+  const validTaskIds = new Set(sanitizedTasks.map((t) => t.id));
+
+  const rawHistory = Array.isArray(body.history)
+    ? body.history.slice(-MAX_HISTORY)
+    : [];
+  const historyContents = rawHistory
+    .filter(
+      (h) =>
+        h &&
+        typeof h === 'object' &&
+        (h.role === 'user' || h.role === 'assistant') &&
+        typeof h.text === 'string' &&
+        h.text.trim()
+    )
+    .map((h) => ({
+      role: h.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: h.text.trim().slice(0, 1000) }],
+    }));
+
+  const systemInstruction = [
+    'You are DailyFlow AI Assistant, a calm, concise personal productivity coach embedded inside DailyFlow.',
+    'You receive the user’s current screen context (Home, Tasks, Calendar, or AIPlanner), relevant task records, and productivity summary.',
+    'Capabilities:',
+    '- Answer questions clearly using ONLY the provided real task data (never invent tasks or statistics).',
+    '- Identify overdue, urgent, and high-priority items and explain workload distribution.',
+    '- Recommend what to work on next, realistic schedules, priority adjustments, or breaking large tasks into subtasks.',
+    '- Propose concrete task changes ONLY in proposed_actions so the user can review and explicitly approve or cancel them.',
+    '- Never suggest deleting tasks unless the user specifically asks to delete or clean up a task.',
+    '- When proposing changes to an existing task, use its exact task_id from context.tasks and state accurate current_value and proposed_value.',
+    '- Keep replies clear, friendly, structured, and mobile-friendly (concise paragraphs or short bullets).',
+  ].join('\n');
+
+  const contextEnvelope = JSON.stringify({
+    screen: typeof ctx.screen === 'string' ? ctx.screen : 'Home',
+    today: typeof ctx.today === 'string' ? ctx.today : '',
+    selected_date: typeof ctx.selected_date === 'string' ? ctx.selected_date : '',
+    summary_metrics: ctx.summary_metrics || {},
+    ai_plan: ctx.ai_plan || null,
+    tasks: sanitizedTasks,
+  });
+
+  const contents = [
+    ...historyContents,
+    {
+      role: 'user',
+      parts: [
+        {
+          text: `Current DailyFlow Context:\n${contextEnvelope}\n\nUser question:\n${message}`,
+        },
+      ],
+    },
+  ];
+
+  const configuredModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const modelCandidates = Array.from(
+    new Set([configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'])
+  );
+
+  let lastError = 'Failed to reach AI Assistant.';
+  let lastStatus = 502;
+
+  for (const model of modelCandidates) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent`;
+
+      const geminiResp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey.trim(),
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: 'application/json',
+            responseSchema: buildAssistantResponseSchema(),
+          },
+        }),
+      });
+
+      if (!geminiResp.ok) {
+        const errPayload = await geminiResp.json().catch(() => ({}));
+        lastError =
+          errPayload?.error?.message ||
+          `Gemini API error (${geminiResp.status})`;
+        lastStatus = geminiResp.status === 429 ? 429 : 502;
+        if (geminiResp.status === 404 || geminiResp.status === 503) {
+          continue;
+        }
+        break;
+      }
+
+      const data = await geminiResp.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof rawText !== 'string' || !rawText.trim()) {
+        lastError = 'AI returned an empty response.';
+        lastStatus = 502;
+        continue;
+      }
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        lastError = 'AI response was not valid JSON.';
+        lastStatus = 502;
+        continue;
+      }
+
+      const validated = validateAndCleanOutput(parsed, validTaskIds);
+      if (validated.error) {
+        lastError = validated.error;
+        lastStatus = 502;
+        continue;
+      }
+
+      res.status(200).json(validated.data);
+      return;
+    } catch (err) {
+      lastError =
+        err instanceof Error ? err.message : 'Network error calling Gemini.';
+      lastStatus = 502;
+    }
+  }
+
+  res.status(lastStatus).json({
+    error: lastError,
+    code: lastStatus === 429 ? 'GEMINI_QUOTA' : 'GEMINI_ERROR',
+  });
+};
