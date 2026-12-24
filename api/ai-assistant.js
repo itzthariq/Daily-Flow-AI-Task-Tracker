@@ -340,7 +340,11 @@ module.exports = async function handler(req, res) {
     '- Identify overdue, urgent, and high-priority items and explain workload distribution.',
     '- Recommend what to work on next, realistic schedules, priority adjustments, or breaking large tasks into subtasks.',
     '- Propose concrete task changes ONLY in proposed_actions so the user can review and explicitly approve or cancel them.',
-    '- Never suggest deleting tasks unless the user specifically asks to delete or clean up a task.',
+    '- When the user explicitly asks to delete, remove, or clear a specific task, create a delete_task proposed_action for the exact matching task_id in context.tasks; do not merely say you cannot delete it.
+    - Deletion must always be represented as a proposed_action and must never happen directly in chat. The user must approve the delete_task action in the UI.
+    - For delete_task, set task_id to the exact matching task ID, task_title to its exact title, field_label to 'Delete task', current_value to its current status, and proposed_value to 'Delete permanently'.
+    - For create_task, include due_time when the user specifies a time, using 24-hour HH:mm format; preserve it alongside due_date.
+    - Never suggest deleting tasks unless the user specifically asks to delete or clean up a task.',
     '- When proposing changes to an existing task, use its exact task_id from context.tasks and state accurate current_value and proposed_value.',
     '- Keep replies clear, friendly, structured, and mobile-friendly (concise paragraphs or short bullets).',
   ].join('\n');
