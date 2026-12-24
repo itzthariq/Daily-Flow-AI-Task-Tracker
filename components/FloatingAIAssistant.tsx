@@ -49,6 +49,7 @@ export const FloatingAIAssistant: React.FC = () => {
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [inputText, setInputText] = useState('');
+  const [inputHeight, setInputHeight] = useState(40);
   const [sending, setSending] = useState(false);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
 
@@ -710,10 +711,15 @@ export const FloatingAIAssistant: React.FC = () => {
                 ]}
                 value={inputText}
                 onChangeText={setInputText}
+                multiline
+                blurOnSubmit={false}
+                textAlignVertical="top"
+                onContentSizeChange={(event) =>
+                  setInputHeight(Math.max(40, Math.min(120, event.nativeEvent.contentSize.height)))
+                }
                 placeholder="Ask DailyFlow AI..."
                 placeholderTextColor={colors.textMuted}
-                returnKeyType="send"
-                onSubmitEditing={() => handleSend()}
+                returnKeyType="default"
                 editable={!sending}
               />
               <TouchableOpacity
@@ -1003,6 +1009,9 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
+    height: inputHeight,
+    minHeight: 40,
+    maxHeight: 120,
     borderWidth: 1,
     borderRadius: 20,
     paddingHorizontal: 14,
