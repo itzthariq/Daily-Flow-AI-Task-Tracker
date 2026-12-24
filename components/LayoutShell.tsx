@@ -395,9 +395,16 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
               styles.floatingBar,
               SHADOWS.floating,
               {
-                // Fully opaque dock keeps every navigation item readable over content.
-                backgroundColor: isDark ? '#171A26' : '#FFFFFF',
-                borderColor: colors.border,
+                // Solid, high-contrast dock surface; deliberately no transparency or blur.
+                backgroundColor: isDark ? '#292D40' : '#FFFFFF',
+                borderColor: isDark ? '#555B73' : '#D9DDEA',
+                borderWidth: 1,
+                zIndex: 20,
+                elevation: 18,
+                shadowColor: '#000000',
+                shadowOpacity: isDark ? 0.42 : 0.16,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 6 },
               },
             ]}
           >
@@ -406,9 +413,19 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
               style={[
                 StyleSheet.absoluteFill,
                 {
-                  borderRadius: 24,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: colors.border,
+                  backgroundColor: isDark ? '#292D40' : '#FFFFFF',
+                  borderRadius: 22,
+                },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  borderRadius: 22,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#555B73' : '#D9DDEA',
                 },
               ]}
             />
