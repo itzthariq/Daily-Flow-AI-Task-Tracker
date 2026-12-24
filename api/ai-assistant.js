@@ -339,9 +339,22 @@ module.exports = async function handler(req, res) {
     message,
   ].join(' ');
   const prayerIntent = /\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\b/i.test(conversationText);
-  const currentCityCountry = message.match(/^\s*([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})\s*$/);
-  const mentionedCityCountry = message.match(/\b(?:in|for|at)\s+([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})/i);
-  const locationMatch = currentCityCountry || mentionedCityCountry;
+  // Reuse the latest city/country supplied in any user turn in this conversation.
+  // Accept both "Namakkal, India" and "India, Namakkal".
+  const knownCountries = new Set(['india', 'united states', 'usa', 'us', 'united kingdom', 'uk', 'canada', 'australia', 'pakistan', 'bangladesh', 'sri lanka', 'uae', 'united arab emirates', 'saudi arabia', 'qatar', 'kuwait', 'singapore', 'malaysia', 'indonesia', 'turkey', 'south africa']);
+  const userMessages = [...rawHistory.filter((entry) => entry?.role === 'user' && typeof entry.text === 'string').map((entry) => entry.text), message];
+  let locationMatch = null;
+  for (const userText of userMessages) {
+    const pairPattern = /\b([A-Za-z][A-Za-z .'-]{1,39})\s*,\s*([A-Za-z][A-Za-z .'-]{1,39})\b/g;
+    let pair;
+    while ((pair = pairPattern.exec(userText)) !== null) {
+      const first = pair[1].trim();
+      const second = pair[2].trim();
+      if (knownCountries.has(second.toLowerCase())) locationMatch = [pair[0], first, second];
+      else if (knownCountries.has(first.toLowerCase())) locationMatch = [pair[0], second, first];
+      else locationMatch = [pair[0], first, second];
+    }
+  }
   let prayerTimes = null;
   let prayerTimesError = null;
 
@@ -374,6 +387,8 @@ module.exports = async function handler(req, res) {
           city: locationMatch[1].trim(),
           country: locationMatch[2].trim(),
           date: datePath,
+          dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][prayerDate.getUTCDay()],
+          isFriday: prayerDate.getUTCDay() === 5,
           method: prayerPayload?.data?.meta?.method?.name || 'API location default',
           timezone: prayerPayload?.data?.meta?.timezone || '',
           Fajr: String(t.Fajr || '').slice(0, 5),
@@ -419,6 +434,7 @@ module.exports = async function handler(req, res) {
     '- Include category name, priority, date, time, and estimated duration in the reply so the user can review the full proposal before approving.',
     'For Islamic prayer-time questions, never guess prayer times or use generic clock times. Use only the verified prayer_times data supplied in context. If the user asks about prayer times or asks to schedule the five daily prayers and no city and country are known, ask for their city and country first and return no task actions. If prayer_times_error is present, explain that verified timings could not be retrieved and do not invent times.',
     'When verified prayer_times are supplied, distinguish Fajr, Dhuhr, Asr, Maghrib, and Isha individually. If the user asks to create prayer tasks or reminders, propose five separate create_task actions, one for each prayer, each with the exact corresponding time and requested date. Never claim these are local mosque jamaat/iqamah times; they are calculated prayer start times and may differ from a local mosque timetable.',
+    'Friday Jumu\'ah rule: when prayer_times.isFriday is true, replace the Dhuhr prayer task with a single task titled Jumu\'ah Prayer and automatically set its priority to High. Do not create a separate Dhuhr task for that same Friday. The calculated Dhuhr time is only a provisional time; if the user has not supplied their mosque\'s actual Jumu\'ah congregation time, clearly ask them to confirm it before proposing the final task. All changes still require explicit approval.',
     'For changes to existing tasks, use the exact task_id from context.tasks and accurate current/proposed values.',
     'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
     'For rescheduling, include both due_date and due_time when the user specifies a time.',
