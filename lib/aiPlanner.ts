@@ -122,7 +122,14 @@ export function buildPlannerRequestPayload(
     freeTimeMinutes: preferences.freeTimeMinutes, breakCount: preferences.breakCount,
     breakMinutes: preferences.breakMinutes, lunchBreakMinutes: preferences.lunchBreakMinutes,
   };
-  return { date: targetDate, timezone, preferences, day_routine: dayRoutine,
+  return { date: targetDate, timezone, preferences,
+    day_routine: {
+      wake_up_time: dayRoutine.wakeUpTime, bed_time: dayRoutine.bedTime,
+      work_start_time: dayRoutine.workStartTime, work_end_time: dayRoutine.workEndTime,
+      free_time_start: dayRoutine.freeTimeStartTime, free_time_end: dayRoutine.freeTimeEndTime,
+      free_time_minutes: dayRoutine.freeTimeMinutes, break_count: dayRoutine.breakCount,
+      break_duration_minutes: dayRoutine.breakMinutes, lunch_duration_minutes: dayRoutine.lunchBreakMinutes,
+    },
     is_workday: preferences.workDays.includes(dayOfWeek),
     prayer_preferences: prayerOptions && prayerOptions.enabled ? { enabled: true, city: prayerOptions.city || '', country: prayerOptions.country || '', block_duration_minutes: prayerOptions.durationMinutes || 15 } : { enabled: false },
     instructions: instructions.trim(), tasks: relevantTasks,
@@ -274,7 +281,7 @@ export function validateAndNormalizeAIPlan(
   const freeEnd = constraints?.freeTimeEndTime && isValidHHMM(constraints.freeTimeEndTime) ? timeToMinutes(constraints.freeTimeEndTime) : null;
   for (const block of normalizedSchedule) {
     const start = timeToMinutes(block.start_time); const end = timeToMinutes(block.end_time);
-    if (wake !== null && bed !== null && (start < wake || end > bed)) return { valid: false, error: 'Schedule block "' + block.title + '" falls outside your wake-up and bedtime window.' };
+    if (block.type !== 'prayer' && wake !== null && bed !== null && (start < wake || end > bed)) return { valid: false, error: 'Schedule block "' + block.title + '" falls outside your wake-up and bedtime window.' };
     if (block.type === 'task' && freeStart !== null && freeEnd !== null && start < freeEnd && end > freeStart) return { valid: false, error: 'Task "' + block.title + '" overlaps your protected free-time window.' };
     if (block.type === 'prayer' && !constraints?.prayerTimes?.length) return { valid: false, error: 'AI added a prayer block without verified prayer timings being enabled.' };
   }
@@ -403,7 +410,7 @@ export async function generateAIDailyPlan(params: {
       params.date,
       params.tasks,
       params.instructions,
-      { wakeUpTime: payload.day_routine.wakeUpTime, bedTime: payload.day_routine.bedTime, freeTimeStartTime: payload.day_routine.freeTimeStartTime, freeTimeEndTime: payload.day_routine.freeTimeEndTime, prayerTimes: Array.isArray(data?.prayer_times) ? data.prayer_times : [] }
+      { wakeUpTime: payload.day_routine.wake_up_time, bedTime: payload.day_routine.bed_time, freeTimeStartTime: payload.day_routine.free_time_start, freeTimeEndTime: payload.day_routine.free_time_end, prayerTimes: Array.isArray(data?.prayer_times) ? data.prayer_times : [] }
     );
 
     if (!validated.valid || !validated.plan) {
