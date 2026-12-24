@@ -877,7 +877,7 @@ export const AIPlannerScreen: React.FC = () => {
                   </TouchableOpacity>
                 ))}
               </View>
-              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Uses calculated prayer start times, not mosque jamaat/iqamah times. Prayer blocks may fall before your usual wake-up time.</Text>
+              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Uses calculated prayer start times, not mosque jamaat/iqamah times. Prayer blocks stay at verified times, even outside your usual waking hours.</Text>
             </>
           ) : null}
         </View>
