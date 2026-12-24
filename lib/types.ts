@@ -244,13 +244,39 @@ export const APP_INFO = {
 };
 
 // AI Daily Planner Types
+export type PlannerRoutineType = 'office' | 'freelancer' | 'student' | 'flexible';
+export type PlannerDayStyle = 'focused' | 'balanced' | 'relaxed' | 'productive';
+
+export interface PlannerDayRoutine {
+  wakeUpTime: string;
+  bedTime: string;
+  workStartTime: string;
+  workEndTime: string;
+  freeTimeMinutes: number;
+  breakCount: number;
+  breakMinutes: number;
+  lunchBreakMinutes: number;
+}
+
 export interface PlannerPreferences {
+  // Existing weekday/default fields retained for backward compatibility.
   wakeUpTime: string; // HH:mm
   bedTime: string; // HH:mm
   workStartTime: string; // HH:mm
   workEndTime: string; // HH:mm
   breakMinutes: number;
   focusBlockMinutes: number;
+
+  version: number;
+  onboardingCompleted: boolean;
+  routineType: PlannerRoutineType;
+  dayStyle: PlannerDayStyle;
+  workDays: number[]; // 0 = Sunday ... 6 = Saturday
+  freeTimeMinutes: number;
+  breakCount: number;
+  lunchBreakMinutes: number;
+  weekendRoutineEnabled: boolean;
+  weekendRoutine: PlannerDayRoutine;
 }
 
 export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
@@ -260,6 +286,25 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   workEndTime: '18:00',
   breakMinutes: 15,
   focusBlockMinutes: 60,
+  version: 1,
+  onboardingCompleted: false,
+  routineType: 'office',
+  dayStyle: 'balanced',
+  workDays: [1, 2, 3, 4, 5],
+  freeTimeMinutes: 120,
+  breakCount: 3,
+  lunchBreakMinutes: 45,
+  weekendRoutineEnabled: true,
+  weekendRoutine: {
+    wakeUpTime: '08:00',
+    bedTime: '23:30',
+    workStartTime: '10:00',
+    workEndTime: '13:00',
+    freeTimeMinutes: 240,
+    breakCount: 2,
+    breakMinutes: 15,
+    lunchBreakMinutes: 60,
+  },
 };
 
 export type ScheduleItemType = 'task' | 'break' | 'meal' | 'free' | 'routine';
