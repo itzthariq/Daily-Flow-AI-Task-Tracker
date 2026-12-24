@@ -484,7 +484,7 @@ export const AIPlannerScreen: React.FC = () => {
           </ScrollView>
         ) : null}
 
-        {!plannerPreferences.onboardingCompleted ? (
+        {!plannerPreferences.onboardingCompleted || prefsOpen ? (
           <View style={[styles.prefsBox, { borderTopColor: colors.borderLight }]}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Let's build your daily routine
@@ -662,7 +662,7 @@ export const AIPlannerScreen: React.FC = () => {
                 showToast('Your daily routine has been saved.');
               }}
             >
-              <Text style={[styles.approveBtnText, { color: colors.white }]}>Save routine & continue</Text>
+              <Text style={[styles.approveBtnText, { color: colors.white }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
             </TouchableOpacity>
           </View>
         ) : null}
