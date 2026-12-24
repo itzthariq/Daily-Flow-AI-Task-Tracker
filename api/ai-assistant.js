@@ -72,6 +72,7 @@ function buildAssistantResponseSchema() {
             },
             task_id: { type: 'STRING', nullable: true },
             task_title: { type: 'STRING' },
+            new_title: { type: 'STRING', nullable: true },
             summary: { type: 'STRING' },
             field_label: { type: 'STRING' },
             current_value: { type: 'STRING' },
