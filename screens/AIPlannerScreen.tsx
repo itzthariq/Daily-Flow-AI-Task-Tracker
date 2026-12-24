@@ -74,7 +74,7 @@ export const AIPlannerScreen: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState(today);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
-  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(!plannerPreferences.onboardingCompleted);
   const [instructions, setInstructions] = useState('');
   const [editMode, setEditMode] = useState(false);
 
@@ -482,6 +482,189 @@ export const AIPlannerScreen: React.FC = () => {
               );
             })}
           </ScrollView>
+        ) : null}
+
+        {!plannerPreferences.onboardingCompleted ? (
+          <View style={[styles.prefsBox, { borderTopColor: colors.borderLight }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Let's build your daily routine
+            </Text>
+            <Text style={[styles.actionHint, { color: colors.textMuted }]}>
+              Tell DailyFlow how your day usually works. You can change these preferences anytime.
+            </Text>
+
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Your routine</Text>
+            <View style={styles.breakPrefRow}>
+              {([
+                ['office', 'Office'],
+                ['freelancer', 'Freelancer'],
+                ['student', 'Student'],
+                ['flexible', 'Flexible'],
+              ] as const).map(([value, label]) => (
+                <TouchableOpacity
+                  key={value}
+                  style={[
+                    styles.breakChip,
+                    {
+                      backgroundColor: plannerPreferences.routineType === value ? colors.primaryLight : colors.surfaceMuted,
+                      borderColor: plannerPreferences.routineType === value ? colors.primaryBorder : colors.border,
+                    },
+                  ]}
+                  onPress={() => updatePlannerPreferences({ routineType: value })}
+                >
+                  <Text style={[styles.breakChipText, { color: plannerPreferences.routineType === value ? colors.primary : colors.textSecondary }]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>How should your day feel?</Text>
+            <View style={styles.breakPrefRow}>
+              {([
+                ['focused', 'Focused'],
+                ['balanced', 'Balanced'],
+                ['relaxed', 'Relaxed'],
+                ['productive', 'Productive'],
+              ] as const).map(([value, label]) => (
+                <TouchableOpacity
+                  key={value}
+                  style={[
+                    styles.breakChip,
+                    {
+                      backgroundColor: plannerPreferences.dayStyle === value ? colors.primaryLight : colors.surfaceMuted,
+                      borderColor: plannerPreferences.dayStyle === value ? colors.primaryBorder : colors.border,
+                    },
+                  ]}
+                  onPress={() => updatePlannerPreferences({ dayStyle: value })}
+                >
+                  <Text style={[styles.breakChipText, { color: plannerPreferences.dayStyle === value ? colors.primary : colors.textSecondary }]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Working days</Text>
+            <View style={styles.breakPrefRow}>
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, day) => {
+                const active = plannerPreferences.workDays.includes(day);
+                return (
+                  <TouchableOpacity
+                    key={label}
+                    style={[
+                      styles.breakChip,
+                      {
+                        backgroundColor: active ? colors.primaryLight : colors.surfaceMuted,
+                        borderColor: active ? colors.primaryBorder : colors.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      const next = active
+                        ? plannerPreferences.workDays.filter((item) => item !== day)
+                        : [...plannerPreferences.workDays, day].sort((a, b) => a - b);
+                      updatePlannerPreferences({ workDays: next });
+                    }}
+                  >
+                    <Text style={[styles.breakChipText, { color: active ? colors.primary : colors.textSecondary }]}>{label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.prefsGrid}>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Free time (minutes/day)</Text>
+                <TextInput
+                  style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                  value={String(plannerPreferences.freeTimeMinutes)}
+                  keyboardType="number-pad"
+                  onChangeText={(value) => {
+                    const parsed = Number(value);
+                    if (value === '' || (Number.isFinite(parsed) && parsed >= 0 && parsed <= 600)) {
+                      updatePlannerPreferences({ freeTimeMinutes: value === '' ? 0 : parsed });
+                    }
+                  }}
+                  placeholder="120"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Breaks per day</Text>
+                <TextInput
+                  style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                  value={String(plannerPreferences.breakCount)}
+                  keyboardType="number-pad"
+                  onChangeText={(value) => {
+                    const parsed = Number(value);
+                    if (value === '' || (Number.isInteger(parsed) && parsed >= 0 && parsed <= 10)) {
+                      updatePlannerPreferences({ breakCount: value === '' ? 0 : parsed });
+                    }
+                  }}
+                  placeholder="3"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Lunch break (minutes)</Text>
+                <TextInput
+                  style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                  value={String(plannerPreferences.lunchBreakMinutes)}
+                  keyboardType="number-pad"
+                  onChangeText={(value) => {
+                    const parsed = Number(value);
+                    if (value === '' || (Number.isInteger(parsed) && parsed >= 0 && parsed <= 180)) {
+                      updatePlannerPreferences({ lunchBreakMinutes: value === '' ? 0 : parsed });
+                    }
+                  }}
+                  placeholder="45"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]}
+              onPress={() => updatePlannerPreferences({ weekendRoutineEnabled: !plannerPreferences.weekendRoutineEnabled })}
+            >
+              <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>Use a separate weekend routine</Text>
+              <Ionicons name={plannerPreferences.weekendRoutineEnabled ? 'checkbox' : 'square-outline'} size={19} color={colors.primary} />
+            </TouchableOpacity>
+            {plannerPreferences.weekendRoutineEnabled ? (
+              <View style={styles.prefsGrid}>
+                {([
+                  ['wakeUpTime', 'Weekend wake-up'],
+                  ['bedTime', 'Weekend bedtime'],
+                  ['workStartTime', 'Weekend work start'],
+                  ['workEndTime', 'Weekend work end'],
+                ] as const).map(([field, label]) => (
+                  <View style={styles.prefField} key={field}>
+                    <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
+                    <TextInput
+                      style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                      value={plannerPreferences.weekendRoutine[field]}
+                      onChangeText={(value) => updatePlannerPreferences({
+                        weekendRoutine: { ...plannerPreferences.weekendRoutine, [field]: value },
+                      })}
+                      placeholder="08:00"
+                      placeholderTextColor={colors.textMuted}
+                    />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <TouchableOpacity
+              style={[styles.modalSave, { backgroundColor: colors.primary, alignSelf: 'flex-start' }]}
+              onPress={async () => {
+                if (plannerPreferences.workDays.length === 0) {
+                  showToast('Select at least one working day.', 'error');
+                  return;
+                }
+                await updatePlannerPreferences({ onboardingCompleted: true });
+                setPrefsOpen(false);
+                showToast('Your daily routine has been saved.');
+              }}
+            >
+              <Text style={[styles.approveBtnText, { color: colors.white }]}>Save routine & continue</Text>
+            </TouchableOpacity>
+          </View>
         ) : null}
 
         {/* Collapsible Routine Preferences */}
