@@ -145,6 +145,16 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
       continue;
     }
     if (
+      act.action_type === 'update_task_title' &&
+      act.due_time != null &&
+      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
+    ) continue;
+    if (
+      act.action_type === 'update_task_title' &&
+      act.priority != null &&
+      !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority)
+    ) continue;
+    if (
       act.action_type === 'update_status' &&
       !['Pending', 'In Progress', 'Completed'].includes(act.status)
     ) {
@@ -445,6 +455,7 @@ module.exports = async function handler(req, res) {
     'For Islamic prayer-time questions, never guess prayer times or use generic clock times. Use only the verified prayer_times data supplied in context. If the user asks about prayer times or asks to schedule the five daily prayers and no city and country are known, ask for their city and country first and return no task actions. If prayer_times_error is present, explain that verified timings could not be retrieved and do not invent times.',
     'When verified prayer_times are supplied, distinguish Fajr, Dhuhr, Asr, Maghrib, and Isha individually. If the user asks to create prayer tasks or reminders, propose five separate create_task actions, one for each prayer, each with the exact corresponding time and requested date. Never claim these are local mosque jamaat/iqamah times; they are calculated prayer start times and may differ from a local mosque timetable.',
     'Friday Jumu\'ah rule: when prayer_times.isFriday is true, replace the Dhuhr prayer task with a single task titled Jumu\'ah Prayer and automatically set its priority to High. Do not create a separate Dhuhr task for that same Friday. The calculated Dhuhr time is only a provisional time; if the user has not supplied their mosque\'s actual Jumu\'ah congregation time, clearly ask them to confirm it before proposing the final task. All changes still require explicit approval.',
+    'For a single approved task change that includes a rename plus due date/time or priority, return one update_task_title action containing new_title and every changed field (due_date, due_time, priority). Do not split a multi-field Friday Jumu\'ah conversion into a title-only action. Include the actual current and proposed values in the card.',
     'When renaming an existing task, return update_task_title with exact task_id and new_title. Do not represent a title change using another action type.',
     'For changes to existing tasks, use the exact task_id from context.tasks and accurate current/proposed values.',
     'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
