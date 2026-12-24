@@ -378,7 +378,7 @@ module.exports = async function handler(req, res) {
     '9. Add no more than break_count short breaks, each break_duration_minutes. Add at most one lunch block of lunch_duration_minutes. If a preference is zero, do not add that block.',
     '10. Protect free_time_minutes and the preferred free-time window. Leave realistic buffer time; do not fill every minute.',
     '11. If tasks do not fit, list them in unscheduled_tasks with a clear reason. Never move deadlines.',
-    '12. If verified_prayer_times are present, add one type=prayer block for each prayer at its exact time and exact prayer_block_duration_minutes. Never infer or modify prayer times. These are calculated prayer start times, not mosque congregation times.',
+    '12. If verified_prayer_times are present, add exactly five type=prayer blocks titled exactly Fajr, Dhuhr, Asr, Maghrib, and Isha. Use each exact supplied time and exact prayer_block_duration_minutes. Never infer or modify prayer times. These are calculated prayer start times, not mosque congregation times.',
     '13. If prayer timings are absent, do not add prayer blocks.',
     '14. Follow extra instructions and keep all non-prayer blocks inside waking hours. Prayer blocks must remain at verified times even when they require waking earlier or extending beyond the usual bedtime.',
   ].join('\n');
