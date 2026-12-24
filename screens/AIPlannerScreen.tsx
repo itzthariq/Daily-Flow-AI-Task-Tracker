@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurView } from 'expo-blur';
 import { useApp } from '../lib/AppContext';
 import {
   DailyAIPlan,
@@ -78,17 +79,23 @@ export const AIPlannerScreen: React.FC = () => {
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
-  const [pickerHour, setPickerHour] = useState('07');
-  const [pickerMinute, setPickerMinute] = useState('00');
+  const [pickerTimeInput, setPickerTimeInput] = useState('07:00');
   const [instructions, setInstructions] = useState('');
+  const [includePrayerTimes, setIncludePrayerTimes] = useState(false);
+  const [prayerCity, setPrayerCity] = useState('');
+  const [prayerCountry, setPrayerCountry] = useState('');
+  const [prayerDurationMinutes, setPrayerDurationMinutes] = useState(15);
   const [editMode, setEditMode] = useState(false);
 
   // Generation state & duplicate-request guard
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [isOfflineErr, setIsOfflineErr] = useState(false);
   const inFlightRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  const generationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const generationStopReasonRef = useRef<'manual' | 'timeout' | null>(null);
 
   // Draft preview (if user generates before saving, or edits live saved draft)
   const storedPlan = getAIPlanForDate(selectedDate);
@@ -133,15 +140,17 @@ export const AIPlannerScreen: React.FC = () => {
   );
 
   const openRoutineTimePicker = (value: string, weekend: boolean, field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime') => {
-    const [hour = '07', minute = '00'] = value.split(':');
-    setPickerHour(hour);
-    setPickerMinute(minute);
+    setPickerTimeInput(value);
     setTimePickerTarget({ weekend, field });
   };
 
   const applyRoutineTimePicker = () => {
     if (!timePickerTarget) return;
-    const value = `${pickerHour.padStart(2, '0')}:${pickerMinute.padStart(2, '0')}`;
+    const value = pickerTimeInput.trim();
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      showToast('Enter a valid time in 24-hour format, such as 07:30.');
+      return;
+    }
     if (timePickerTarget.weekend) {
       updatePlannerPreferences({
         weekendRoutine: {
@@ -165,6 +174,10 @@ export const AIPlannerScreen: React.FC = () => {
 
   const handleGenerate = async () => {
     if (inFlightRef.current) return;
+    if (includePrayerTimes && (!prayerCity.trim() || !prayerCountry.trim())) {
+      setAiError('Enter your city and country to include verified prayer timings.');
+      return;
+    }
     inFlightRef.current = true;
     setIsGenerating(true);
     setAiError(null);
@@ -172,6 +185,13 @@ export const AIPlannerScreen: React.FC = () => {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    generationStopReasonRef.current = null;
+    generationTimeoutRef.current = setTimeout(() => {
+      if (!inFlightRef.current) return;
+      generationStopReasonRef.current = 'timeout';
+      setAiError('Generation took longer than 15 seconds and was stopped. You can start it again.');
+      controller.abort();
+    }, 15000);
 
     try {
       const result = await generateAIDailyPlan({
@@ -180,9 +200,11 @@ export const AIPlannerScreen: React.FC = () => {
         categories,
         preferences: plannerPreferences,
         instructions,
+        prayerOptions: { enabled: includePrayerTimes, city: prayerCity, country: prayerCountry, durationMinutes: prayerDurationMinutes },
         signal: controller.signal,
       });
 
+      if (generationStopReasonRef.current) return;
       if (!result.ok) {
         setAiError(result.error);
         setIsOfflineErr(Boolean(result.offline));
@@ -194,11 +216,41 @@ export const AIPlannerScreen: React.FC = () => {
       await saveAIPlan(result.plan);
       setEditMode(true);
       showToast('Draft schedule generated — review & approve when ready');
+    } catch (error) {
+      if (!generationStopReasonRef.current) {
+        setAiError(error instanceof Error ? error.message : 'Could not generate the schedule. Please try again.');
+        setIsOfflineErr(false);
+      }
     } finally {
+      if (generationTimeoutRef.current) clearTimeout(generationTimeoutRef.current);
+      generationTimeoutRef.current = null;
       inFlightRef.current = false;
       abortRef.current = null;
       setIsGenerating(false);
     }
+  };
+
+  const handleStopGeneration = () => {
+    if (!inFlightRef.current) return;
+    generationStopReasonRef.current = 'manual';
+    if (generationTimeoutRef.current) clearTimeout(generationTimeoutRef.current);
+    generationTimeoutRef.current = null;
+    setAiError('Generation stopped. You can start it again whenever you are ready.');
+    abortRef.current?.abort();
+  };
+
+  const handleRequestGenerate = () => {
+    if (isGenerating || inFlightRef.current) return;
+    if (activePlan?.status === 'approved' || activePendingCount === 0) {
+      setShowRegenerateConfirm(true);
+      return;
+    }
+    void handleGenerate();
+  };
+
+  const confirmRegenerate = () => {
+    setShowRegenerateConfirm(false);
+    void handleGenerate();
   };
 
   const applyScheduleUpdate = async (
@@ -838,6 +890,41 @@ export const AIPlannerScreen: React.FC = () => {
           ))}
         </ScrollView>
 
+        <View style={[styles.prayerOptionsCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+          <TouchableOpacity style={styles.prayerToggleRow} onPress={() => setIncludePrayerTimes((value) => !value)}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Include prayer timings?</Text>
+              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Optional. Retrieve verified timings for this date and reserve time for each prayer.</Text>
+            </View>
+            <View style={[styles.prayerSwitch, { backgroundColor: includePrayerTimes ? colors.primary : colors.border }]}>
+              <View style={[styles.prayerSwitchThumb, { alignSelf: includePrayerTimes ? 'flex-end' : 'flex-start', backgroundColor: colors.white }]} />
+            </View>
+          </TouchableOpacity>
+          {includePrayerTimes ? (
+            <>
+              <View style={styles.prefsGrid}>
+                <View style={styles.prefField}>
+                  <Text style={[styles.prefLabel, { color: colors.textMuted }]}>City</Text>
+                  <TextInput style={[styles.prefInput, { backgroundColor: colors.solidSurface, borderColor: colors.border, color: colors.text }]} value={prayerCity} onChangeText={setPrayerCity} placeholder="e.g. Namakkal" placeholderTextColor={colors.textMuted} />
+                </View>
+                <View style={styles.prefField}>
+                  <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Country</Text>
+                  <TextInput style={[styles.prefInput, { backgroundColor: colors.solidSurface, borderColor: colors.border, color: colors.text }]} value={prayerCountry} onChangeText={setPrayerCountry} placeholder="e.g. India" placeholderTextColor={colors.textMuted} />
+                </View>
+              </View>
+              <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Prayer block duration</Text>
+              <View style={styles.breakPrefRow}>
+                {[10, 15, 20, 30].map((minutes) => (
+                  <TouchableOpacity key={minutes} style={[styles.breakChip, { backgroundColor: prayerDurationMinutes === minutes ? colors.primaryLight : colors.solidSurface, borderColor: prayerDurationMinutes === minutes ? colors.primaryBorder : colors.border }]} onPress={() => setPrayerDurationMinutes(minutes)}>
+                    <Text style={[styles.breakChipText, { color: prayerDurationMinutes === minutes ? colors.primary : colors.textSecondary }]}>{minutes} min</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={[styles.summaryText, { color: colors.textMuted }]}>Uses calculated prayer start times, not mosque jamaat/iqamah times. Prayer blocks stay at verified times, even outside your usual waking hours.</Text>
+            </>
+          ) : null}
+        </View>
+
         {!online ? (
           <View
             style={[
@@ -905,25 +992,37 @@ export const AIPlannerScreen: React.FC = () => {
           <TouchableOpacity
             style={[
               styles.generateBtn,
+              styles.generateBtnInlineStop,
+              showRegenerateConfirm && styles.generateBtnHighlighted,
               { backgroundColor: colors.primary },
-              (isGenerating || activePendingCount === 0) && { opacity: 0.7 },
+
             ]}
-            disabled={isGenerating}
-            onPress={handleGenerate}
+            disabled={false}
+            onPress={isGenerating ? handleStopGeneration : handleRequestGenerate}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={isGenerating ? 'Stop schedule generation' : activePlan ? 'Regenerate plan' : 'Generate my day'}
           >
+            <View style={styles.generateBtnContent}>
+              {isGenerating ? (
+                <>
+                  <ActivityIndicator size="small" color={colors.white} />
+                  <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="sparkles" size={17} color={colors.white} />
+                  <Text style={[styles.generateBtnText, { color: colors.white }]}>
+                    {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
+                  </Text>
+                </>
+              )}
+            </View>
             {isGenerating ? (
-              <ActivityIndicator size="small" color={colors.white} />
-            ) : (
-              <Ionicons name="sparkles" size={17} color={colors.white} />
-            )}
-            <Text style={[styles.generateBtnText, { color: colors.white }]}>
-              {isGenerating
-                ? 'Generating Schedule...'
-                : activePlan
-                ? 'Regenerate Plan'
-                : 'Generate My Day'}
-            </Text>
+              <View style={[styles.inlineStopControl, { backgroundColor: 'rgba(255,255,255,0.16)' }]}>
+                <Ionicons name="stop" size={16} color={colors.white} />
+              </View>
+            ) : null}
           </TouchableOpacity>
         </View>
       </View>
@@ -1199,7 +1298,8 @@ export const AIPlannerScreen: React.FC = () => {
                 const isRest =
                   block.type === 'break' ||
                   block.type === 'meal' ||
-                  block.type === 'free';
+                  block.type === 'free' ||
+                  block.type === 'prayer';
                 const accentColor =
                   block.type === 'break'
                     ? colors.success
@@ -1209,6 +1309,8 @@ export const AIPlannerScreen: React.FC = () => {
                     ? colors.textMuted
                     : block.type === 'routine'
                     ? colors.blue
+                    : block.type === 'prayer'
+                    ? colors.primary
                     : pMeta.color;
 
                 return (
@@ -1339,6 +1441,8 @@ export const AIPlannerScreen: React.FC = () => {
                                   ? 'Meal'
                                   : block.type === 'break'
                                   ? 'Break'
+                                  : block.type === 'prayer'
+                                  ? 'Prayer'
                                   : 'Routine'}
                               </Text>
                             </View>
@@ -1360,7 +1464,7 @@ export const AIPlannerScreen: React.FC = () => {
                           </Text>
                         ) : null}
 
-                        {editMode ? (
+                        {editMode && block.type !== 'prayer' ? (
                           <View style={styles.editControls}>
                             <TouchableOpacity
                               style={[
@@ -1829,31 +1933,28 @@ export const AIPlannerScreen: React.FC = () => {
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Select the hour and minutes, or type a time directly in the field.</Text>
-            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Hour</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timePickerOptions}>
-              {Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')).map((hour) => (
-                <TouchableOpacity key={hour} style={[styles.breakChip, {
-                  backgroundColor: pickerHour === hour ? colors.primaryLight : colors.surfaceMuted,
-                  borderColor: pickerHour === hour ? colors.primaryBorder : colors.border,
-                }]} onPress={() => setPickerHour(hour)}>
-                  <Text style={[styles.breakChipText, { color: pickerHour === hour ? colors.primary : colors.textSecondary }]}>{hour}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Minutes</Text>
+            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Type a time directly or choose a common time below. Use 24-hour format.</Text>
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Time (HH:mm)</Text>
+            <TextInput
+              style={[styles.timeEntryInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.primaryBorder, color: colors.text }]}
+              value={pickerTimeInput}
+              onChangeText={(value) => setPickerTimeInput(value.replace(/[^0-9:]/g, '').slice(0, 5))}
+              placeholder="07:30"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              selectTextOnFocus
+            />
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Quick select</Text>
             <View style={styles.breakPrefRow}>
-              {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((minute) => (
-                <TouchableOpacity key={minute} style={[styles.breakChip, {
-                  backgroundColor: pickerMinute === minute ? colors.primaryLight : colors.surfaceMuted,
-                  borderColor: pickerMinute === minute ? colors.primaryBorder : colors.border,
-                }]} onPress={() => setPickerMinute(minute)}>
-                  <Text style={[styles.breakChipText, { color: pickerMinute === minute ? colors.primary : colors.textSecondary }]}>{minute}</Text>
+              {['06:00', '07:00', '08:00', '09:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00', '21:00'].map((time) => (
+                <TouchableOpacity key={time} style={[styles.breakChip, {
+                  backgroundColor: pickerTimeInput === time ? colors.primaryLight : colors.surfaceMuted,
+                  borderColor: pickerTimeInput === time ? colors.primaryBorder : colors.border,
+                }]} onPress={() => setPickerTimeInput(time)}>
+                  <Text style={[styles.breakChipText, { color: pickerTimeInput === time ? colors.primary : colors.textSecondary }]}>{time}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
-            <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-              <Text style={[styles.timePickerPreview, { color: colors.text }]}>{pickerHour}:{pickerMinute}</Text>
             </View>
             <View style={styles.modalActions}>
               <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setTimePickerTarget(null)}>
@@ -1861,6 +1962,40 @@ export const AIPlannerScreen: React.FC = () => {
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={applyRoutineTimePicker}>
                 <Text style={[styles.approveBtnText, { color: colors.white }]}>Use this time</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={showRegenerateConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRegenerateConfirm(false)}
+      >
+        <View style={styles.regenerateModalOverlay}>
+          <BlurView intensity={64} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
+          <View style={styles.regenerateBackdropDim} />
+          <View style={[styles.modalCard, styles.regenerateConfirmCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.primary }]}>
+            <View style={styles.regenerateModalHeading}>
+              <View style={[styles.regenerateModalIcon, { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name="sparkles" size={20} color={colors.primary} />
+              </View>
+              <Text style={[styles.modalTitle, styles.regenerateModalTitle, { color: colors.text }]}>
+                {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
+              </Text>
+            </View>
+            <Text style={[styles.modalSub, styles.regenerateModalDescription, { color: colors.textMuted }]}>
+              {activePlan?.status === 'approved'
+                ? 'A new draft will be generated from your current tasks and routine. Your approved timetable stays saved unless the new draft is generated successfully.'
+                : 'There are no active tasks for this day. You can still generate a timetable with your routine, breaks and optional prayer timings.'}
+            </Text>
+            <View style={[styles.modalActions, styles.regenerateModalActions]}>
+              <TouchableOpacity style={[styles.modalCancel, styles.regenerateActionButton, { borderColor: colors.border }]} onPress={() => setShowRegenerateConfirm(false)}>
+                <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalSave, styles.regenerateActionButton, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
+                <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2159,6 +2294,14 @@ const styles = StyleSheet.create({
     width: 1,
     height: 22,
   },
+  prayerOptionsCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10, marginTop: 12 },
+  prayerToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  prayerSwitch: { width: 42, height: 24, borderRadius: 14, padding: 3, justifyContent: 'center' },
+  prayerSwitchThumb: { width: 18, height: 18, borderRadius: 9 },
+  timeEntryInput: { borderWidth: 1, borderRadius: 12, minHeight: 56, paddingHorizontal: 16, fontSize: 24, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
+  generateBtnInlineStop: { justifyContent: 'space-between', paddingHorizontal: 16 },
+  generateBtnContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  inlineStopControl: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   routineContinueBtn: {
     width: '100%',
     minHeight: 46,
@@ -2357,6 +2500,68 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
+  },
+  modalOverlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
+    backgroundColor: 'rgba(8, 10, 20, 0.24)',
+  },
+  modalDimLayer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(8, 10, 20, 0.28)',
+  },
+  regenerateConfirmCard: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 380,
+    borderWidth: 1.5,
+    borderRadius: 22,
+    padding: 22,
+    zIndex: 2,
+    alignItems: 'stretch',
+  },
+  regenerateModalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
+  },
+  regenerateBackdropDim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(5, 7, 16, 0.48)',
+  },
+  regenerateModalHeading: { alignItems: 'center', gap: 10 },
+  regenerateModalIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  regenerateModalTitle: { textAlign: 'center', fontSize: 17 },
+  regenerateModalDescription: { textAlign: 'center', lineHeight: 18 },
+  regenerateActionButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  regenerateModalActions: {
+    justifyContent: 'center',
+    alignItems: 'stretch',
+    gap: 10,
+    marginTop: 8,
+  },
+  regenerateContinueBtn: {
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    shadowColor: '#7662F6',
+    shadowOpacity: 0.42,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 8,
+  },
+  generateBtnHighlighted: {
+    borderWidth: 2,
+    borderColor: '#A99BFF',
+    shadowColor: '#7662F6',
+    shadowOpacity: 0.7,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
   },
   backdrop: {
     flex: 1,
