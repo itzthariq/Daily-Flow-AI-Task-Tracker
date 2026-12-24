@@ -1253,6 +1253,8 @@ export const AIPlannerScreen: React.FC = () => {
                     ? colors.textMuted
                     : block.type === 'routine'
                     ? colors.blue
+                    : block.type === 'prayer'
+                    ? colors.primary
                     : pMeta.color;
 
                 return (
@@ -1383,6 +1385,8 @@ export const AIPlannerScreen: React.FC = () => {
                                   ? 'Meal'
                                   : block.type === 'break'
                                   ? 'Break'
+                                  : block.type === 'prayer'
+                                  ? 'Prayer'
                                   : 'Routine'}
                               </Text>
                             </View>
@@ -2203,6 +2207,10 @@ const styles = StyleSheet.create({
     width: 1,
     height: 22,
   },
+  prayerOptionsCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 10, marginTop: 12 },
+  prayerToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  prayerSwitch: { width: 42, height: 24, borderRadius: 14, padding: 3, justifyContent: 'center' },
+  prayerSwitchThumb: { width: 18, height: 18, borderRadius: 9 },
   routineContinueBtn: {
     width: '100%',
     minHeight: 46,
