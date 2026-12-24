@@ -452,21 +452,14 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   <Animated.View
                     style={[
                       styles.bottomIconPill,
-                      item.route === 'AIPlanner' && styles.aiPlannerNavPill,
-                      item.route === 'AIPlanner' && {
-                        backgroundColor: isActive ? colors.primary : colors.primaryLight,
-                        shadowColor: colors.primary,
-                        transform: [{ scale: plannerLaunchPulse }],
-                      },
-                      isActive && item.route !== 'AIPlanner' && { backgroundColor: colors.primaryLight },
+                      isActive && { backgroundColor: colors.primaryLight },
+                      item.route === 'AIPlanner' && !isActive && { transform: [{ scale: plannerLaunchPulse }] },
                     ]}
                   >
                     <Ionicons
                       name={(isActive ? item.activeIcon : item.icon) as any}
-                      size={item.route === 'AIPlanner' ? 23 : 19}
-                      color={item.route === 'AIPlanner'
-                        ? (isActive ? colors.white : colors.primary)
-                        : isActive ? colors.primary : colors.textMuted}
+                      size={19}
+                      color={isActive ? colors.primary : colors.textMuted}
                     />
                     {badge > 0 ? (
                       <View
@@ -481,8 +474,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                     style={[
                       styles.bottomLabel,
                       {
-                        color: item.route === 'AIPlanner' ? colors.primary : isActive ? colors.primary : colors.textMuted,
-                        fontWeight: item.route === 'AIPlanner' || isActive ? '700' : '500',
+                        color: isActive ? colors.primary : colors.textMuted,
+                        fontWeight: isActive ? '700' : '500',
                       },
                     ]}
                     numberOfLines={1}
@@ -722,17 +715,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1.5,
-  },
-  aiPlannerNavPill: {
-    width: 42,
-    height: 38,
-    borderRadius: 14,
-    marginTop: -9,
-    marginBottom: 1,
-    shadowOpacity: 0.32,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 7,
   },
   bottomIconPill: {
     position: 'relative',
