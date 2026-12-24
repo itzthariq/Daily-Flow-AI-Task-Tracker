@@ -1243,7 +1243,8 @@ export const AIPlannerScreen: React.FC = () => {
                 const isRest =
                   block.type === 'break' ||
                   block.type === 'meal' ||
-                  block.type === 'free';
+                  block.type === 'free' ||
+                  block.type === 'prayer';
                 const accentColor =
                   block.type === 'break'
                     ? colors.success
@@ -1408,7 +1409,7 @@ export const AIPlannerScreen: React.FC = () => {
                           </Text>
                         ) : null}
 
-                        {editMode ? (
+                        {editMode && block.type !== 'prayer' ? (
                           <View style={styles.editControls}>
                             <TouchableOpacity
                               style={[
