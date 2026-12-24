@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   sidebar: {
     width: 244,
     borderRightWidth: 1,
-    overflow: 'hidden',
+    overflow: 'visible',
   },
   sidebarInner: {
     flex: 1,
@@ -728,7 +728,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 7,
     shadowOffset: { width: 0, height: 2 },
-    elevation: 5,
+    elevation: 12,
+    zIndex: 5,
   },
   aiPlannerCircleActive: {
     borderWidth: 2.5,
