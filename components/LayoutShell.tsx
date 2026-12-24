@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
-  Animated,
   Platform,
   StyleSheet,
   Text,
@@ -72,15 +71,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isDesktop = width >= 900;
-  const plannerLaunchPulse = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.sequence([
-      Animated.timing(plannerLaunchPulse, { toValue: 1.12, duration: 220, useNativeDriver: true }),
-      Animated.spring(plannerLaunchPulse, { toValue: 1, speed: 14, bounciness: 5, useNativeDriver: true }),
-    ]).start();
-  }, [plannerLaunchPulse]);
-
   const {
     activeRoute,
     setActiveRoute,
@@ -449,17 +439,22 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   onPress={() => setActiveRoute(item.route)}
                   activeOpacity={0.75}
                 >
-                  <Animated.View
+                  <View
                     style={[
                       styles.bottomIconPill,
-                      isActive && { backgroundColor: colors.primaryLight },
-                      item.route === 'AIPlanner' && !isActive && { transform: [{ scale: plannerLaunchPulse }] },
+                      item.route === 'AIPlanner' && styles.aiPlannerCircle,
+                      item.route === 'AIPlanner' && {
+                        backgroundColor: colors.primary,
+                        borderColor: isActive ? colors.white : colors.primary,
+                      },
+                      isActive && item.route !== 'AIPlanner' && { backgroundColor: colors.primaryLight },
+                      isActive && item.route === 'AIPlanner' && styles.aiPlannerCircleActive,
                     ]}
                   >
                     <Ionicons
                       name={(isActive ? item.activeIcon : item.icon) as any}
-                      size={19}
-                      color={isActive ? colors.primary : colors.textMuted}
+                      size={item.route === 'AIPlanner' ? 19 : 19}
+                      color={item.route === 'AIPlanner' ? colors.white : isActive ? colors.primary : colors.textMuted}
                     />
                     {badge > 0 ? (
                       <View
@@ -469,13 +464,13 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                         ]}
                       />
                     ) : null}
-                  </Animated.View>
+                  </View>
                   <Text
                     style={[
                       styles.bottomLabel,
                       {
-                        color: isActive ? colors.primary : colors.textMuted,
-                        fontWeight: isActive ? '700' : '500',
+                        color: item.route === 'AIPlanner' ? colors.primary : isActive ? colors.primary : colors.textMuted,
+                        fontWeight: item.route === 'AIPlanner' || isActive ? '700' : '500',
                       },
                     ]}
                     numberOfLines={1}
@@ -715,6 +710,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 1.5,
+  },
+  aiPlannerCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    marginTop: -8,
+    marginBottom: 1,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#7659ED',
+    shadowOpacity: 0.28,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 5,
+  },
+  aiPlannerCircleActive: {
+    borderWidth: 2.5,
+    shadowOpacity: 0.48,
+    shadowRadius: 10,
+    elevation: 7,
   },
   bottomIconPill: {
     position: 'relative',
