@@ -333,6 +333,63 @@ module.exports = async function handler(req, res) {
   const sanitizedCategories = (Array.isArray(ctx.categories) ? ctx.categories : []).slice(0, 40).filter((category) => category && typeof category.id === 'string' && typeof category.name === 'string').map((category) => ({ id: category.id.slice(0, 80), name: category.name.slice(0, 60), description: typeof category.description === 'string' ? category.description.slice(0, 160) : '' }));
   const validCategoryIds = new Set(sanitizedCategories.map((category) => category.id));
 
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-MAX_HISTORY) : [];
+  const conversationText = [
+    ...rawHistory.map((entry) => typeof entry?.text === 'string' ? entry.text : ''),
+    message,
+  ].join(' ');
+  const prayerIntent = /\\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\\b/i.test(conversationText);
+  const currentCityCountry = message.match(/^\\s*([A-Za-z][A-Za-z .'-]{1,39})\\s*,\\s*([A-Za-z][A-Za-z .'-]{1,39})\\s*$/);
+  const mentionedCityCountry = message.match(/\\b(?:in|for|at)\\s+([A-Za-z][A-Za-z .'-]{1,39})\\s*,\\s*([A-Za-z][A-Za-z .'-]{1,39})/i);
+  const locationMatch = currentCityCountry || mentionedCityCountry;
+  let prayerTimes = null;
+  let prayerTimesError = null;
+
+  if (prayerIntent && locationMatch) {
+    const prayerDate = new Date(
+      typeof ctx.today === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(ctx.today)
+        ? ctx.today + 'T12:00:00Z'
+        : new Date().toISOString()
+    );
+    if (/\\b(tomorrow|next day)\\b/i.test(conversationText)) {
+      prayerDate.setUTCDate(prayerDate.getUTCDate() + 1);
+    }
+    const datePath = [
+      String(prayerDate.getUTCDate()).padStart(2, '0'),
+      String(prayerDate.getUTCMonth() + 1).padStart(2, '0'),
+      prayerDate.getUTCFullYear(),
+    ].join('-');
+    const prayerUrl = new URL(`https://api.aladhan.com/v1/timingsByCity/${datePath}`);
+    prayerUrl.searchParams.set('city', locationMatch[1].trim());
+    prayerUrl.searchParams.set('country', locationMatch[2].trim());
+    try {
+      const prayerResponse = await fetch(prayerUrl.toString(), {
+        signal: AbortSignal.timeout(7000),
+        headers: { Accept: 'application/json' },
+      });
+      const prayerPayload = await prayerResponse.json().catch(() => ({}));
+      if (prayerResponse.ok && prayerPayload?.code === 200 && prayerPayload?.data?.timings) {
+        const t = prayerPayload.data.timings;
+        prayerTimes = {
+          city: locationMatch[1].trim(),
+          country: locationMatch[2].trim(),
+          date: datePath,
+          method: prayerPayload?.data?.meta?.method?.name || 'API location default',
+          timezone: prayerPayload?.data?.meta?.timezone || '',
+          Fajr: String(t.Fajr || '').slice(0, 5),
+          Dhuhr: String(t.Dhuhr || '').slice(0, 5),
+          Asr: String(t.Asr || '').slice(0, 5),
+          Maghrib: String(t.Maghrib || '').slice(0, 5),
+          Isha: String(t.Isha || '').slice(0, 5),
+        };
+      } else {
+        prayerTimesError = 'The prayer-time service could not find timings for that city and date.';
+      }
+    } catch {
+      prayerTimesError = 'The prayer-time service is temporarily unavailable.';
+    }
+  }
+
   const rawHistory = Array.isArray(body.history)
     ? body.history.slice(-MAX_HISTORY)
     : [];
@@ -363,6 +420,8 @@ module.exports = async function handler(req, res) {
     '- If any required detail is missing or ambiguous, ask a concise follow-up question in reply and return an empty proposed_actions array.',
     '- When all required details are known, return exactly one create_task action with task_title, category_id (must be one of context.categories[].id), priority, due_date (YYYY-MM-DD), due_time (24-hour HH:mm), estimated_minutes, description, summary, field_label, current_value, and proposed_value.',
     '- Include category name, priority, date, time, and estimated duration in the reply so the user can review the full proposal before approving.',
+    'For Islamic prayer-time questions, never guess prayer times or use generic clock times. Use only the verified prayer_times data supplied in context. If the user asks about prayer times or asks to schedule the five daily prayers and no city and country are known, ask for their city and country first and return no task actions. If prayer_times_error is present, explain that verified timings could not be retrieved and do not invent times.',
+    'When verified prayer_times are supplied, distinguish Fajr, Dhuhr, Asr, Maghrib, and Isha individually. If the user asks to create prayer tasks or reminders, propose five separate create_task actions, one for each prayer, each with the exact corresponding time and requested date. Never claim these are local mosque jamaat/iqamah times; they are calculated prayer start times and may differ from a local mosque timetable.',
     'For changes to existing tasks, use the exact task_id from context.tasks and accurate current/proposed values.',
     'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
     'For rescheduling, include both due_date and due_time when the user specifies a time.',
@@ -377,6 +436,8 @@ module.exports = async function handler(req, res) {
     ai_plan: ctx.ai_plan || null,
     categories: sanitizedCategories,
     tasks: sanitizedTasks,
+    prayer_times: prayerTimes,
+    prayer_times_error: prayerTimesError,
   });
 
   const contents = [
