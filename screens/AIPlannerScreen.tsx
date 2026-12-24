@@ -1821,8 +1821,8 @@ export const AIPlannerScreen: React.FC = () => {
         animationType="fade"
         onRequestClose={() => setTimePickerTarget(null)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View style={[styles.modalCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>Choose a time</Text>
               <TouchableOpacity onPress={() => setTimePickerTarget(null)}>
@@ -2371,6 +2371,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 18,
     gap: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   modalTitle: {
     fontSize: 16,
