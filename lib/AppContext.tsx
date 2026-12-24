@@ -17,6 +17,7 @@ import {
   NavRoute,
   PlannerPreferences,
   Priority,
+  ProposedTaskAction,
   Subtask,
   Task,
   TaskActivity,
@@ -37,7 +38,7 @@ import {
   persistSettings,
   persistTasks,
 } from './storage';
-import { generateId } from './dateUtils';
+import { generateId, getTodayISO } from './dateUtils';
 import { DARK_COLORS, LIGHT_COLORS, ThemeColors } from './theme';
 import {
   cancelAllTaskReminders,
@@ -96,6 +97,10 @@ interface AppContextValue {
   settings: UserSettings;
   aiPlans: DailyAIPlan[];
   plannerPreferences: PlannerPreferences;
+  calendarSelectedDate: string;
+  setCalendarSelectedDate: (date: string) => void;
+  plannerSelectedDate: string;
+  setPlannerSelectedDate: (date: string) => void;
   permissionInfo: NotificationPermissionInfo;
   colors: ThemeColors;
   isDark: boolean;
@@ -131,6 +136,7 @@ interface AppContextValue {
   approveAIPlan: (plan: DailyAIPlan) => Promise<void>;
   deleteAIPlan: (date: string) => Promise<void>;
   getAIPlanForDate: (date: string) => DailyAIPlan | undefined;
+  applyAssistantAction: (action: ProposedTaskAction) => Promise<boolean>;
   // Settings & Notifications
   updateSettings: (updates: Partial<UserSettings>) => Promise<boolean>;
   refreshPermissionInfo: () => Promise<NotificationPermissionInfo>;
@@ -183,6 +189,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       permanentlyDenied: false,
     });
   const [activeRoute, setActiveRoute] = useState<NavRoute>('Home');
+  const [calendarSelectedDate, setCalendarSelectedDate] = useState<string>(
+    getTodayISO()
+  );
+  const [plannerSelectedDate, setPlannerSelectedDate] = useState<string>(
+    getTodayISO()
+  );
 
   const [taskFormVisible, setTaskFormVisible] = useState(false);
   const [taskFormOptions, setTaskFormOptions] = useState<TaskFormOptions>({});
@@ -562,6 +574,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
       await appendActivities(logsToAdd);
       showToast('Task updated');
+      return updatedBaseTask;
     },
     [appendActivities, showToast]
   );
@@ -1132,6 +1145,95 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [aiPlans]
   );
 
+  const applyAssistantAction = useCallback(
+    async (action: ProposedTaskAction): Promise<boolean> => {
+      try {
+        if (action.action_type === 'create_task') {
+          if (!action.payload.title) return false;
+          await createTask({
+            title: action.payload.title,
+            description: action.payload.description || '',
+            category_id: null,
+            due_date: action.payload.due_date || '',
+            due_time: '',
+            priority: action.payload.priority || 'Medium',
+            status: 'Pending',
+            notes: '',
+            subtasks: [],
+            estimated_minutes: action.payload.estimated_minutes ?? null,
+            reminder_at: null,
+          });
+          return true;
+        }
+
+        if (!action.task_id) return false;
+        const target = tasksRef.current.find((t) => t.id === action.task_id);
+        if (!target) {
+          showToast('Task no longer exists', 'error');
+          return false;
+        }
+
+        if (action.action_type === 'delete_task') {
+          await deleteTask(target.id);
+          return true;
+        }
+        if (
+          action.action_type === 'update_priority' &&
+          action.payload.priority
+        ) {
+          await updateTask(target.id, { priority: action.payload.priority });
+          return true;
+        }
+        if (
+          action.action_type === 'reschedule_due_date' &&
+          action.payload.due_date
+        ) {
+          const expectedDate = action.payload.due_date;
+          const expectedTime = action.payload.due_time ?? target.due_time ?? '';
+          const updated = await updateTask(target.id, {
+            due_date: expectedDate,
+            due_time: expectedTime,
+          });
+          return !!updated &&
+            updated.due_date === expectedDate &&
+            updated.due_time === expectedTime;
+        }
+        if (action.action_type === 'update_status' && action.payload.status) {
+          await changeTaskStatus(target.id, action.payload.status);
+          return true;
+        }
+        if (
+          action.action_type === 'update_duration' &&
+          action.payload.estimated_minutes
+        ) {
+          await updateTask(target.id, {
+            estimated_minutes: action.payload.estimated_minutes,
+          });
+          return true;
+        }
+        if (
+          action.action_type === 'add_subtasks' &&
+          action.payload.subtasks &&
+          action.payload.subtasks.length > 0
+        ) {
+          const additions: Subtask[] = action.payload.subtasks.map((title) => ({
+            id: generateId('sub'),
+            title,
+            completed: false,
+          }));
+          await updateTask(target.id, {
+            subtasks: [...(target.subtasks || []), ...additions],
+          });
+          return true;
+        }
+        return false;
+      } catch {
+        return false;
+      }
+    },
+    [changeTaskStatus, createTask, deleteTask, showToast, updateTask]
+  );
+
   const openTaskForm = useCallback((options: TaskFormOptions = {}) => {
     setTaskFormOptions(options);
     setTaskFormVisible(true);
@@ -1166,6 +1268,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     settings,
     aiPlans,
     plannerPreferences,
+    calendarSelectedDate,
+    setCalendarSelectedDate,
+    plannerSelectedDate,
+    setPlannerSelectedDate,
     permissionInfo,
     colors,
     isDark,
@@ -1188,6 +1294,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     approveAIPlan,
     deleteAIPlan,
     getAIPlanForDate,
+    applyAssistantAction,
     updateSettings,
     refreshPermissionInfo,
     enableNotificationsWithPermission,
