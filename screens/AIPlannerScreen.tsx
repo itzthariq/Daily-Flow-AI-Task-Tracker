@@ -81,6 +81,10 @@ export const AIPlannerScreen: React.FC = () => {
   const [pickerHour, setPickerHour] = useState('07');
   const [pickerMinute, setPickerMinute] = useState('00');
   const [instructions, setInstructions] = useState('');
+  const [includePrayerTimes, setIncludePrayerTimes] = useState(false);
+  const [prayerCity, setPrayerCity] = useState('');
+  const [prayerCountry, setPrayerCountry] = useState('');
+  const [prayerDurationMinutes, setPrayerDurationMinutes] = useState(15);
   const [editMode, setEditMode] = useState(false);
 
   // Generation state & duplicate-request guard
@@ -165,6 +169,10 @@ export const AIPlannerScreen: React.FC = () => {
 
   const handleGenerate = async () => {
     if (inFlightRef.current) return;
+    if (includePrayerTimes && (!prayerCity.trim() || !prayerCountry.trim())) {
+      setAiError('Enter your city and country to include verified prayer timings.');
+      return;
+    }
     inFlightRef.current = true;
     setIsGenerating(true);
     setAiError(null);
@@ -180,6 +188,7 @@ export const AIPlannerScreen: React.FC = () => {
         categories,
         preferences: plannerPreferences,
         instructions,
+        prayerOptions: { enabled: includePrayerTimes, city: prayerCity, country: prayerCountry, durationMinutes: prayerDurationMinutes },
         signal: controller.signal,
       });
 
