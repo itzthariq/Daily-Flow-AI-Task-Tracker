@@ -252,6 +252,10 @@ export interface PlannerDayRoutine {
   bedTime: string;
   workStartTime: string;
   workEndTime: string;
+  freeTimeStartTime: string;
+  freeTimeEndTime: string;
+  freeTimeStartTime: string;
+  freeTimeEndTime: string;
   freeTimeMinutes: number;
   breakCount: number;
   breakMinutes: number;
@@ -291,6 +295,8 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   routineType: 'office',
   dayStyle: 'balanced',
   workDays: [1, 2, 3, 4, 5],
+  freeTimeStartTime: '19:00',
+  freeTimeEndTime: '21:00',
   freeTimeMinutes: 120,
   breakCount: 3,
   lunchBreakMinutes: 45,
@@ -300,6 +306,8 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
     bedTime: '23:30',
     workStartTime: '10:00',
     workEndTime: '13:00',
+    freeTimeStartTime: '15:00',
+    freeTimeEndTime: '21:00',
     freeTimeMinutes: 240,
     breakCount: 2,
     breakMinutes: 15,
