@@ -287,6 +287,7 @@ export function validateAndNormalizeAIPlan(
   }
   let shortBreakCount = 0;
   let lunchCount = 0;
+  const seenPrayerNames = new Set<string>();
   const seenTaskIds = new Set<string>();
   for (const block of normalizedSchedule) {
     if (block.type === 'task' && block.task_id) {
@@ -303,10 +304,11 @@ export function validateAndNormalizeAIPlan(
     }
     if (block.type === 'prayer') {
       const verified = constraints?.prayerTimes?.find((p) => p.name === block.title);
-      if (!verified || block.start_time !== verified.time || block.duration_minutes !== verified.duration_minutes) return { valid: false, error: 'Prayer block does not match verified prayer timings.' };
+      if (!verified || seenPrayerNames.has(verified.name) || block.start_time !== verified.time || block.duration_minutes !== verified.duration_minutes) return { valid: false, error: 'Prayer block does not match verified prayer timings.' };
+      seenPrayerNames.add(verified.name);
     }
   }
-  if ((constraints?.prayerTimes?.length || 0) > 0 && normalizedSchedule.filter((b) => b.type === 'prayer').length !== 5) return { valid: false, error: 'The schedule must include all five verified prayer blocks.' };
+  if ((constraints?.prayerTimes?.length || 0) > 0 && (normalizedSchedule.filter((b) => b.type === 'prayer').length !== 5 || seenPrayerNames.size !== 5)) return { valid: false, error: 'The schedule must include all five verified prayer blocks.' };
   // Reject overlapping schedule slots
   for (let i = 1; i < normalizedSchedule.length; i++) {
     const prev = normalizedSchedule[i - 1];
