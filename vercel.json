@@ -4,7 +4,7 @@
   "installCommand": "npm install",
   "rewrites": [
     {
-      "source": "/((?!_expo|assets|.*\\..*).*)",
+      "source": "/((?!api/|_expo|assets|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
