@@ -478,6 +478,7 @@ export function swapAdjacentScheduleBlocks(
   const secondIdx = Math.max(idx, swapIdx);
   const first = sorted[firstIdx];
   const second = sorted[secondIdx];
+  if (first.type === 'prayer' || second.type === 'prayer') return sorted;
 
   const slotStart = timeToMinutes(first.start_time);
   const gap = Math.max(
@@ -512,6 +513,7 @@ export function moveBlockToTime(
   }
   const target = schedule.find((b) => b.id === blockId);
   if (!target) return { ok: false, error: 'Schedule item not found.' };
+  if (target.type === 'prayer') return { ok: false, error: 'Verified prayer blocks cannot be moved.' };
 
   const startMin = timeToMinutes(newStartTime);
   const endMin = startMin + target.duration_minutes;
