@@ -367,7 +367,7 @@ module.exports = async function handler(req, res) {
     'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
     'For rescheduling, include both due_date and due_time when the user specifies a time.',
     'Keep replies concise, friendly, and mobile-friendly.',
-  ].join('\\n');
+  ].join('\n');
 
   const contextEnvelope = JSON.stringify({
     screen: typeof ctx.screen === 'string' ? ctx.screen : 'Home',
