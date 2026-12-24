@@ -247,7 +247,11 @@ export function normalizeAssistantResponse(
     }
 
     const payload: ProposedTaskAction['payload'] = {};
-    if (actionType === 'update_priority') {
+    if (actionType === 'update_task_title') {
+      const newTitle = typeof a.new_title === 'string' ? a.new_title.trim() : '';
+      if (!newTitle || newTitle.length > 160) continue;
+      payload.new_title = newTitle;
+    } else if (actionType === 'update_priority') {
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
       payload.priority = a.priority as Priority;
     } else if (actionType === 'reschedule_due_date') {
