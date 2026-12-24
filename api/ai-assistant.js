@@ -28,6 +28,7 @@ function checkRateLimit(clientKey) {
 
 const ALLOWED_ACTION_TYPES = new Set([
   'update_priority',
+  'update_task_title',
   'reschedule_due_date',
   'update_status',
   'update_duration',
@@ -60,6 +61,7 @@ function buildAssistantResponseSchema() {
               type: 'STRING',
               enum: [
                 'update_priority',
+                'update_task_title',
                 'reschedule_due_date',
                 'update_status',
                 'update_duration',
@@ -70,6 +72,7 @@ function buildAssistantResponseSchema() {
             },
             task_id: { type: 'STRING', nullable: true },
             task_title: { type: 'STRING' },
+            new_title: { type: 'STRING', nullable: true },
             summary: { type: 'STRING' },
             field_label: { type: 'STRING' },
             current_value: { type: 'STRING' },
@@ -101,7 +104,7 @@ function buildAssistantResponseSchema() {
   };
 }
 
-function validateAndCleanOutput(parsed, validTaskIds) {
+function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
   if (!parsed || typeof parsed !== 'object') {
     return { error: 'AI returned an invalid JSON object.' };
   }
@@ -135,6 +138,22 @@ function validateAndCleanOutput(parsed, validTaskIds) {
     ) {
       continue;
     }
+    if (
+      act.action_type === 'update_task_title' &&
+      (typeof act.new_title !== 'string' || !act.new_title.trim() || act.new_title.trim().length > 160)
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'update_task_title' &&
+      act.due_time != null &&
+      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
+    ) continue;
+    if (
+      act.action_type === 'update_task_title' &&
+      act.priority != null &&
+      !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority)
+    ) continue;
     if (
       act.action_type === 'update_status' &&
       !['Pending', 'In Progress', 'Completed'].includes(act.status)
@@ -206,6 +225,7 @@ function validateAndCleanOutput(parsed, validTaskIds) {
         typeof act.proposed_value === 'string'
           ? act.proposed_value.trim().slice(0, 140)
           : '',
+      new_title: typeof act.new_title === 'string' ? act.new_title.trim().slice(0, 160) : null,
       priority: act.priority || null,
       due_date: act.due_date || null,
       due_time: act.due_time || null,
@@ -333,9 +353,155 @@ module.exports = async function handler(req, res) {
   const sanitizedCategories = (Array.isArray(ctx.categories) ? ctx.categories : []).slice(0, 40).filter((category) => category && typeof category.id === 'string' && typeof category.name === 'string').map((category) => ({ id: category.id.slice(0, 80), name: category.name.slice(0, 60), description: typeof category.description === 'string' ? category.description.slice(0, 160) : '' }));
   const validCategoryIds = new Set(sanitizedCategories.map((category) => category.id));
 
-  const rawHistory = Array.isArray(body.history)
-    ? body.history.slice(-MAX_HISTORY)
-    : [];
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-MAX_HISTORY) : [];
+  const conversationText = [
+    ...rawHistory.map((entry) => typeof entry?.text === 'string' ? entry.text : ''),
+    message,
+  ].join(' ');
+  const prayerIntent = /\b(prayer|prayers|salah|salat|namaz|fajr|dhuhr|zuhr|asr|asar|maghrib|isha)\b/i.test(conversationText);
+  // Resolve common city/country formats from the latest explicit user-provided location.
+  // Examples: "Namakkal, India", "India and Namakkal", "Namakkal & India",
+  // "Namakkal - Tamil Nadu - India", "city: Namakkal; country: India".
+  const countryAliases = [
+    ['united arab emirates', 'United Arab Emirates'], ['united states', 'United States'],
+    ['united kingdom', 'United Kingdom'], ['south africa', 'South Africa'],
+    ['saudi arabia', 'Saudi Arabia'], ['sri lanka', 'Sri Lanka'],
+    ['bangladesh', 'Bangladesh'], ['pakistan', 'Pakistan'], ['india', 'India'],
+    ['canada', 'Canada'], ['australia', 'Australia'], ['singapore', 'Singapore'],
+    ['malaysia', 'Malaysia'], ['indonesia', 'Indonesia'], ['turkey', 'Turkey'],
+    ['qatar', 'Qatar'], ['kuwait', 'Kuwait'], ['uae', 'United Arab Emirates'],
+    ['usa', 'United States'], ['uk', 'United Kingdom'],
+  ];
+  const userMessages = [
+    ...rawHistory.filter((entry) => entry?.role === 'user' && typeof entry.text === 'string').map((entry) => entry.text),
+    message,
+  ];
+  let locationMatch = null;
+  for (const userText of userMessages) {
+    const labelledCity = userText.match(/\bcity\s*(?:is|:|=)\s*([^,;\n]+)/i);
+    const labelledCountry = userText.match(/\bcountry\s*(?:is|:|=)\s*([^,;\n]+)/i);
+    if (labelledCity && labelledCountry) {
+      const city = labelledCity[1].trim().replace(/[.]+$/, '');
+      const countryRaw = labelledCountry[1].trim().replace(/[.]+$/, '');
+      const country = countryAliases.find(([alias]) => alias === countryRaw.toLowerCase())?.[1] || countryRaw;
+      locationMatch = [userText, city, country];
+      continue;
+    }
+    for (const [alias, canonical] of countryAliases) {
+      const countryPattern = new RegExp('\\b' + alias.replace(/ /g, '\\s+') + '\\b', 'i');
+      const countryFound = countryPattern.exec(userText);
+      if (!countryFound) continue;
+      const before = userText.slice(0, countryFound.index);
+      const after = userText.slice(countryFound.index + countryFound[0].length);
+      const rawCity = (
+        before.replace(/[ ,;&-]+$/, '').replace(/\s+(?:and|in|at)$/i, '').match(/([A-Za-z][A-Za-z .'-]{1,70})$/)?.[1]
+        || after.match(/^\s*(?:[,;&-]|\band\b)?\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
+        || ''
+      ).trim().replace(/^(?:i am in|i'm in|i am from|i'm from|my city is|city is|location is)\s+/i, '').replace(/\s+(?:and|in|at)$/i, '').replace(/[,.;&-]+$/, '').trim();
+      if (rawCity && !/^(?:prayer|prayers|salah|salat|namaz|times?)$/i.test(rawCity)) {
+        locationMatch = [userText, rawCity, canonical];
+      }
+    }
+  }
+  let prayerTimes = null;
+  let prayerTimesError = null;
+
+  if (prayerIntent && locationMatch) {
+    const prayerDate = new Date(
+      typeof ctx.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ctx.today)
+        ? ctx.today + 'T12:00:00Z'
+        : new Date().toISOString()
+    );
+    if (/\b(tomorrow|next day)\b/i.test(conversationText)) {
+      prayerDate.setUTCDate(prayerDate.getUTCDate() + 1);
+    }
+    const datePath = [
+      String(prayerDate.getUTCDate()).padStart(2, '0'),
+      String(prayerDate.getUTCMonth() + 1).padStart(2, '0'),
+      prayerDate.getUTCFullYear(),
+    ].join('-');
+    const city = locationMatch[1].trim();
+    const country = locationMatch[2].trim();
+
+    const requestJson = async (url) => {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(4500),
+        headers: { Accept: 'application/json' },
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.code !== 200 || !payload?.data?.timings) {
+        throw new Error(payload?.status || payload?.message || 'Prayer service request failed');
+      }
+      return payload.data;
+    };
+    const toPrayerTimes = (data) => {
+      const t = data.timings || {};
+      const required = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+      if (required.some((key) => typeof t[key] !== 'string' || !/^\d{2}:\d{2}/.test(t[key]))) {
+        throw new Error('Prayer service returned incomplete timing data');
+      }
+      return {
+        city,
+        country,
+        date: datePath,
+        dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][prayerDate.getUTCDay()],
+        isFriday: prayerDate.getUTCDay() === 5,
+        method: data?.meta?.method?.name || 'API location default',
+        timezone: data?.meta?.timezone || '',
+        Fajr: String(t.Fajr).slice(0, 5),
+        Dhuhr: String(t.Dhuhr).slice(0, 5),
+        Asr: String(t.Asr).slice(0, 5),
+        Maghrib: String(t.Maghrib).slice(0, 5),
+        Isha: String(t.Isha).slice(0, 5),
+      };
+    };
+
+    try {
+      // AlAdhan's city lookup can fail for places its geocoder cannot resolve.
+      // Fall back to coordinates from Open-Meteo, then use AlAdhan's coordinate endpoint.
+      const cityUrl = new URL('https://api.aladhan.com/v1/timingsByCity/' + datePath);
+      cityUrl.searchParams.set('city', city);
+      cityUrl.searchParams.set('country', country);
+      try {
+        prayerTimes = toPrayerTimes(await requestJson(cityUrl.toString()));
+      } catch (cityError) {
+        const geoUrl = new URL('https://geocoding-api.open-meteo.com/v1/search');
+        geoUrl.searchParams.set('name', city);
+        geoUrl.searchParams.set('count', '10');
+        geoUrl.searchParams.set('language', 'en');
+        geoUrl.searchParams.set('format', 'json');
+        const geoResponse = await fetch(geoUrl.toString(), {
+          signal: AbortSignal.timeout(4500),
+          headers: { Accept: 'application/json' },
+        });
+        const geoPayload = await geoResponse.json().catch(() => null);
+        const expectedCountry = ({
+          India: 'IN', 'United States': 'US', 'United Kingdom': 'GB',
+          Canada: 'CA', Australia: 'AU', 'United Arab Emirates': 'AE',
+          'Saudi Arabia': 'SA', Pakistan: 'PK', Bangladesh: 'BD',
+          'Sri Lanka': 'LK', Singapore: 'SG', Malaysia: 'MY',
+          Indonesia: 'ID', Turkey: 'TR', Qatar: 'QA', Kuwait: 'KW',
+          'South Africa': 'ZA',
+        })[country];
+        const match = Array.isArray(geoPayload?.results)
+          ? geoPayload.results.find((place) => !expectedCountry || place.country_code === expectedCountry)
+          : null;
+        if (!geoResponse.ok || !match || !Number.isFinite(match.latitude) || !Number.isFinite(match.longitude)) {
+          throw cityError;
+        }
+        const coordinateUrl = new URL('https://api.aladhan.com/v1/timings/' + datePath);
+        coordinateUrl.searchParams.set('latitude', String(match.latitude));
+        coordinateUrl.searchParams.set('longitude', String(match.longitude));
+        prayerTimes = toPrayerTimes(await requestJson(coordinateUrl.toString()));
+        prayerTimes.city = match.name || city;
+        prayerTimes.country = match.country || country;
+        prayerTimes.timezone = prayerTimes.timezone || match.timezone || '';
+      }
+    } catch {
+      prayerTimesError = 'Verified prayer timings could not be retrieved for this location and date. Please try again later.';
+    }
+  }
+
   const historyContents = rawHistory
     .filter(
       (h) =>
@@ -363,6 +529,11 @@ module.exports = async function handler(req, res) {
     '- If any required detail is missing or ambiguous, ask a concise follow-up question in reply and return an empty proposed_actions array.',
     '- When all required details are known, return exactly one create_task action with task_title, category_id (must be one of context.categories[].id), priority, due_date (YYYY-MM-DD), due_time (24-hour HH:mm), estimated_minutes, description, summary, field_label, current_value, and proposed_value.',
     '- Include category name, priority, date, time, and estimated duration in the reply so the user can review the full proposal before approving.',
+    'For Islamic prayer-time questions, never guess prayer times or use generic clock times. Use only the verified prayer_times data supplied in context. If the user asks about prayer times or asks to schedule the five daily prayers and no city and country are known, ask for their city and country first and return no task actions. If prayer_times_error is present, explain that verified timings could not be retrieved and do not invent times.',
+    'When verified prayer_times are supplied, distinguish Fajr, Dhuhr, Asr, Maghrib, and Isha individually. If the user asks to create prayer tasks or reminders, propose five separate create_task actions, one for each prayer, each with the exact corresponding time and requested date. Never claim these are local mosque jamaat/iqamah times; they are calculated prayer start times and may differ from a local mosque timetable.',
+    'Friday Jumu\'ah rule: when prayer_times.isFriday is true, replace the Dhuhr prayer task with a single task titled Jumu\'ah Prayer and automatically set its priority to High. Do not create a separate Dhuhr task for that same Friday. The calculated Dhuhr time is only a provisional time; if the user has not supplied their mosque\'s actual Jumu\'ah congregation time, clearly ask them to confirm it before proposing the final task. All changes still require explicit approval.',
+    'For a single approved task change that includes a rename plus due date/time or priority, return one update_task_title action containing new_title and every changed field (due_date, due_time, priority). Do not split a multi-field Friday Jumu\'ah conversion into a title-only action. Include the actual current and proposed values in the card.',
+    'When renaming an existing task, return update_task_title with exact task_id and new_title. Do not represent a title change using another action type.',
     'For changes to existing tasks, use the exact task_id from context.tasks and accurate current/proposed values.',
     'When the user explicitly asks to delete a specific task, return a delete_task proposed_action for its exact task_id. Never delete directly.',
     'For rescheduling, include both due_date and due_time when the user specifies a time.',
@@ -377,6 +548,8 @@ module.exports = async function handler(req, res) {
     ai_plan: ctx.ai_plan || null,
     categories: sanitizedCategories,
     tasks: sanitizedTasks,
+    prayer_times: prayerTimes,
+    prayer_times_error: prayerTimesError,
   });
 
   const contents = [
@@ -458,7 +631,7 @@ const modelCandidates = Array.from(
         continue;
       }
 
-      const validated = validateAndCleanOutput(parsed, validTaskIds);
+      const validated = validateAndCleanOutput(parsed, validTaskIds, validCategoryIds);
       if (validated.error) {
         lastError = validated.error;
         lastStatus = 502;

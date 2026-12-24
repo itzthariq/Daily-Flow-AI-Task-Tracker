@@ -54,6 +54,9 @@ export const FloatingAIAssistant: React.FC = () => {
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
 
   const inFlightRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const requestTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timedOutRef = useRef(false);
   const scrollRef = useRef<ScrollView | null>(null);
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -119,6 +122,9 @@ export const FloatingAIAssistant: React.FC = () => {
     if (!trimmed || inFlightRef.current) return;
 
     inFlightRef.current = true;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    timedOutRef.current = false;
     setSending(true);
     setLastFailedPrompt(null);
     if (!promptOverride) {
@@ -149,20 +155,31 @@ export const FloatingAIAssistant: React.FC = () => {
       currentPlan,
     });
 
+    requestTimeoutRef.current = setTimeout(() => {
+      timedOutRef.current = true;
+      abortControllerRef.current?.abort();
+    }, 15_000);
+
     try {
       const res = await sendAssistantMessage({
         message: trimmed,
         history: historyBeforeSend,
         context: contextPayload,
         allTasks: tasks,
+        signal: controller.signal,
       });
 
       if (!res.ok) {
         setLastFailedPrompt(trimmed);
+        const responseError = controller.signal.aborted
+          ? timedOutRef.current
+            ? 'This is taking longer than 15 seconds. You can retry your message.'
+            : 'Response stopped. You can retry your message.'
+          : res.error;
         const errMsg: AssistantMessage = {
           id: generateId('msg'),
           role: 'assistant',
-          text: res.error,
+          text: responseError,
           timestamp: new Date().toISOString(),
           isError: true,
         };
@@ -179,6 +196,9 @@ export const FloatingAIAssistant: React.FC = () => {
       };
       setMessages((prev) => [...prev, aiMsg]);
     } finally {
+      if (requestTimeoutRef.current) clearTimeout(requestTimeoutRef.current);
+      requestTimeoutRef.current = null;
+      abortControllerRef.current = null;
       inFlightRef.current = false;
       setSending(false);
     }
@@ -215,9 +235,11 @@ export const FloatingAIAssistant: React.FC = () => {
       }
 
       updateActionDecision(messageId, action.id, 'approved');
-      const confirmation = action.action_type === 'reschedule_due_date'
-        ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
-        : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
+      const confirmation = action.action_type === 'update_task_title'
+        ? `Updated successfully: ${action.payload.new_title}.${action.payload.due_time ? ` Due time: ${action.payload.due_time}.` : ''}${action.payload.priority ? ` Priority: ${action.payload.priority}.` : ''}`
+        : action.action_type === 'reschedule_due_date'
+          ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
+          : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
       setMessages((prev) => [
         ...prev,
         {
@@ -740,13 +762,19 @@ export const FloatingAIAssistant: React.FC = () => {
                 style={[
                   styles.sendBtn,
                   { backgroundColor: colors.primary },
-                  (!inputText.trim() || sending) && { opacity: 0.45 },
+                  (!sending && !inputText.trim()) && { opacity: 0.45 },
                 ]}
-                disabled={!inputText.trim() || sending}
-                onPress={() => handleSend()}
-                accessibilityLabel="Send message"
+                disabled={!sending && !inputText.trim()}
+                onPress={() => {
+                  if (sending) {
+                    abortControllerRef.current?.abort();
+                    return;
+                  }
+                  handleSend();
+                }}
+                accessibilityLabel={sending ? 'Stop response' : 'Send message'}
               >
-                <Ionicons name="arrow-up" size={18} color={colors.white} />
+                <Ionicons name={sending ? 'stop' : 'arrow-up'} size={18} color={colors.white} />
               </TouchableOpacity>
             </View>
           </View>
