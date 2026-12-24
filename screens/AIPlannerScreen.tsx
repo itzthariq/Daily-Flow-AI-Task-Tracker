@@ -971,37 +971,37 @@ export const AIPlannerScreen: React.FC = () => {
           <TouchableOpacity
             style={[
               styles.generateBtn,
+              styles.generateBtnInlineStop,
               { backgroundColor: colors.primary },
-              (isGenerating || activePendingCount === 0) && { opacity: 0.7 },
+              !isGenerating && activePendingCount === 0 && { opacity: 0.7 },
             ]}
-            disabled={isGenerating}
-            onPress={handleGenerate}
+            disabled={!isGenerating && activePendingCount === 0}
+            onPress={isGenerating ? handleStopGeneration : handleGenerate}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={isGenerating ? 'Stop schedule generation' : activePlan ? 'Regenerate plan' : 'Generate my day'}
           >
+            <View style={styles.generateBtnContent}>
+              {isGenerating ? (
+                <>
+                  <ActivityIndicator size="small" color={colors.white} />
+                  <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
+                </>
+              ) : (
+                <>
+                  <Ionicons name="sparkles" size={17} color={colors.white} />
+                  <Text style={[styles.generateBtnText, { color: colors.white }]}>
+                    {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
+                  </Text>
+                </>
+              )}
+            </View>
             {isGenerating ? (
-              <>
-                <ActivityIndicator size="small" color={colors.white} />
-                <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
-              </>
-            ) : (
-              <>
-                <Ionicons name="sparkles" size={17} color={colors.white} />
-                <Text style={[styles.generateBtnText, { color: colors.white }]}>
-                  {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
-                </Text>
-              </>
-            )}
+              <View style={[styles.inlineStopControl, { backgroundColor: 'rgba(255,255,255,0.16)' }]}>
+                <Ionicons name="stop" size={16} color={colors.white} />
+              </View>
+            ) : null}
           </TouchableOpacity>
-          {isGenerating ? (
-            <TouchableOpacity
-              style={[styles.stopGenerateBtn, { borderColor: colors.danger, backgroundColor: colors.dangerLight }]}
-              onPress={handleStopGeneration}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="stop-circle-outline" size={17} color={colors.danger} />
-              <Text style={[styles.stopGenerateText, { color: colors.danger }]}>Stop</Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
       </View>
 
@@ -2243,8 +2243,9 @@ const styles = StyleSheet.create({
   prayerSwitch: { width: 42, height: 24, borderRadius: 14, padding: 3, justifyContent: 'center' },
   prayerSwitchThumb: { width: 18, height: 18, borderRadius: 9 },
   timeEntryInput: { borderWidth: 1, borderRadius: 12, minHeight: 56, paddingHorizontal: 16, fontSize: 24, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
-  stopGenerateBtn: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  stopGenerateText: { fontSize: 14, fontWeight: '700' },
+  generateBtnInlineStop: { justifyContent: 'space-between', paddingHorizontal: 16 },
+  generateBtnContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  inlineStopControl: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   routineContinueBtn: {
     width: '100%',
     minHeight: 46,
