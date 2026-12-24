@@ -1150,7 +1150,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         if (action.action_type === 'create_task') {
           if (!action.payload.title) return false;
-          await createTask({
+          const created = await createTask({
             title: action.payload.title,
             description: action.payload.description || '',
             category_id: action.payload.category_id || null,
@@ -1163,7 +1163,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             estimated_minutes: action.payload.estimated_minutes ?? null,
             reminder_at: null,
           });
-          return true;
+          return created.title === action.payload.title &&
+            created.category_id === action.payload.category_id &&
+            created.priority === action.payload.priority &&
+            created.due_date === action.payload.due_date &&
+            created.due_time === action.payload.due_time;
         }
 
         if (!action.task_id) return false;
