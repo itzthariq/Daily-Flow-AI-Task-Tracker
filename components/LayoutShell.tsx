@@ -15,6 +15,7 @@ import { APP_INFO, NavRoute } from '../lib/types';
 import { RADIUS, SHADOWS } from '../lib/theme';
 import { getTodayISO, isTaskOverdue } from '../lib/dateUtils';
 import { AmbientBackground } from './GlassView';
+import { FloatingAIAssistant } from './FloatingAIAssistant';
 
 interface NavItem {
   route: NavRoute;
@@ -334,7 +335,10 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 </TouchableOpacity>
               </View>
             </View>
-            <View style={styles.contentArea}>{children}</View>
+            <View style={styles.contentArea}>
+              {children}
+              <FloatingAIAssistant />
+            </View>
           </View>
         </View>
       </AmbientBackground>
@@ -375,7 +379,10 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.contentArea}>{children}</View>
+        <View style={styles.contentArea}>
+          {children}
+          <FloatingAIAssistant />
+        </View>
 
         <View
           style={[
