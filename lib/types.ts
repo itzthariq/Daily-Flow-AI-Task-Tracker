@@ -254,8 +254,6 @@ export interface PlannerDayRoutine {
   workEndTime: string;
   freeTimeStartTime: string;
   freeTimeEndTime: string;
-  freeTimeStartTime: string;
-  freeTimeEndTime: string;
   freeTimeMinutes: number;
   breakCount: number;
   breakMinutes: number;
@@ -276,6 +274,8 @@ export interface PlannerPreferences {
   routineType: PlannerRoutineType;
   dayStyle: PlannerDayStyle;
   workDays: number[]; // 0 = Sunday ... 6 = Saturday
+  freeTimeStartTime: string;
+  freeTimeEndTime: string;
   freeTimeMinutes: number;
   breakCount: number;
   lunchBreakMinutes: number;
