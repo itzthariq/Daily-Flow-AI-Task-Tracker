@@ -213,7 +213,7 @@ function getTrueCurrentValue(
 export function normalizeAssistantResponse(
   raw: unknown,
   allTasks: Task[],
-  allCategories: Category[]
+  allCategories: Array<{ id: string }>
 ):
   | { ok: true; reply: string; actions: ProposedTaskAction[] }
   | { ok: false; error: string } {
@@ -409,7 +409,7 @@ export async function sendAssistantMessage(params: {
       };
     }
 
-    const normalized = normalizeAssistantResponse(data, params.allTasks, params.context.categories.map((category) => ({ id: category.id, category_name: category.name, description: category.description, color: '', icon: '', created_at: '' })));
+    const normalized = normalizeAssistantResponse(data, params.allTasks, params.context.categories);
     if (!normalized.ok) {
       return { ok: false, error: normalized.error };
     }
