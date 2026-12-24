@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -230,6 +231,24 @@ export const AIPlannerScreen: React.FC = () => {
     generationTimeoutRef.current = null;
     setAiError('Generation stopped. You can start it again whenever you are ready.');
     abortRef.current?.abort();
+  };
+
+  const handleRequestGenerate = () => {
+    if (isGenerating || inFlightRef.current) return;
+    if (activePlan?.status === 'approved') {
+      Alert.alert(
+        'Regenerate approved plan?',
+        activePendingCount === 0
+          ? 'There are no active tasks for this day. Regenerating may replace the current approved timetable with an empty or break-only schedule. Your current approved plan will remain saved unless a new plan is generated successfully.'
+          : 'This will create a new draft from your current tasks and routine. Your approved timetable will remain saved until you successfully generate and approve the replacement.',
+        [
+          { text: 'Keep current plan', style: 'cancel' },
+          { text: 'Regenerate', onPress: () => { void handleGenerate(); } },
+        ]
+      );
+      return;
+    }
+    void handleGenerate();
   };
 
   const applyScheduleUpdate = async (
@@ -973,10 +992,10 @@ export const AIPlannerScreen: React.FC = () => {
               styles.generateBtn,
               styles.generateBtnInlineStop,
               { backgroundColor: colors.primary },
-              !isGenerating && activePendingCount === 0 && { opacity: 0.7 },
+              !isGenerating && activePendingCount === 0 && !activePlan && { opacity: 0.7 },
             ]}
-            disabled={!isGenerating && activePendingCount === 0}
-            onPress={isGenerating ? handleStopGeneration : handleGenerate}
+            disabled={!isGenerating && activePendingCount === 0 && !activePlan}
+            onPress={isGenerating ? handleStopGeneration : handleRequestGenerate}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel={isGenerating ? 'Stop schedule generation' : activePlan ? 'Regenerate plan' : 'Generate my day'}
