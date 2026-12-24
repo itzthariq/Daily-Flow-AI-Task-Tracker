@@ -1974,8 +1974,8 @@ export const AIPlannerScreen: React.FC = () => {
         onRequestClose={() => setShowRegenerateConfirm(false)}
       >
         <View style={styles.modalOverlay}>
-          <BlurView intensity={48} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
-          <View style={styles.modalDimLayer} />
+          <BlurView intensity={64} tint="dark" style={StyleSheet.absoluteFill} experimentalBlurMethod="dimezisBlurView" />
+          <View style={styles.regenerateBackdropDim} />
           <View style={[styles.modalCard, styles.regenerateConfirmCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.primary }]}>
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
@@ -1986,10 +1986,10 @@ export const AIPlannerScreen: React.FC = () => {
                 : 'There are no active tasks for this day. You can still generate a timetable with your routine, breaks and optional prayer timings.'}
             </Text>
             <View style={[styles.modalActions, styles.regenerateModalActions]}>
-              <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setShowRegenerateConfirm(false)}>
+              <TouchableOpacity style={[styles.modalCancel, styles.regenerateActionButton, { borderColor: colors.border }]} onPress={() => setShowRegenerateConfirm(false)}>
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalSave, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
+              <TouchableOpacity style={[styles.modalSave, styles.regenerateActionButton, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
                 <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
               </TouchableOpacity>
             </View>
@@ -2512,16 +2512,27 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     borderWidth: 1.5,
-    padding: 20,
+    borderRadius: 22,
+    padding: 22,
     zIndex: 2,
+    alignItems: 'stretch',
   },
+  regenerateBackdropDim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(5, 7, 16, 0.48)',
+  },
+  regenerateModalHeading: { alignItems: 'center', gap: 10 },
+  regenerateModalIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  regenerateModalTitle: { textAlign: 'center', fontSize: 17 },
+  regenerateActionButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   regenerateModalActions: {
     justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
+    alignItems: 'stretch',
+    gap: 10,
+    marginTop: 8,
   },
   regenerateContinueBtn: {
-    minWidth: 116,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
