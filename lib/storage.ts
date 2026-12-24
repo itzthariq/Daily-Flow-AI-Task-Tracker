@@ -436,7 +436,7 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
 
   const obj = raw as Record<string, unknown>;
   const validHHMM = (value: unknown, fallback: string) =>
-    typeof value === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value)
+    typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
       ? value
       : fallback;
   const boundedNumber = (
