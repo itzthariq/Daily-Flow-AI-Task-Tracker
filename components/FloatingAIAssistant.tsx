@@ -96,7 +96,7 @@ export const FloatingAIAssistant: React.FC = () => {
   }, []);
 
   const greeting = useMemo(() => {
-    const firstName = settings.userName.trim().split(/\\s+/)[0];
+    const firstName = settings.userName.trim().split(/\s+/)[0];
     const name = firstName ? `, ${firstName}` : '';
 
     if (currentHour >= 5 && currentHour < 12) {
@@ -108,7 +108,7 @@ export const FloatingAIAssistant: React.FC = () => {
     if (currentHour >= 17 && currentHour < 21) {
       return `Good evening${name}! Let's finish strong.`;
     }
-    return `Working late${name}? Let's organize your priorities.`;
+    return `Working late${name}? Let's plan smart.`;
   }, [currentHour, settings.userName]);
 
   const handlePressIn = () => {
@@ -357,7 +357,7 @@ export const FloatingAIAssistant: React.FC = () => {
                   </Text>
                   <Text
                     style={[styles.headerSub, { color: colors.textMuted }]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {greeting}
                   </Text>
