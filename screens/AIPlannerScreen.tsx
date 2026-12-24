@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -89,6 +88,7 @@ export const AIPlannerScreen: React.FC = () => {
 
   // Generation state & duplicate-request guard
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [isOfflineErr, setIsOfflineErr] = useState(false);
   const inFlightRef = useRef(false);
@@ -215,6 +215,11 @@ export const AIPlannerScreen: React.FC = () => {
       await saveAIPlan(result.plan);
       setEditMode(true);
       showToast('Draft schedule generated — review & approve when ready');
+    } catch (error) {
+      if (!generationStopReasonRef.current) {
+        setAiError(error instanceof Error ? error.message : 'Could not generate the schedule. Please try again.');
+        setIsOfflineErr(false);
+      }
     } finally {
       if (generationTimeoutRef.current) clearTimeout(generationTimeoutRef.current);
       generationTimeoutRef.current = null;
@@ -235,19 +240,15 @@ export const AIPlannerScreen: React.FC = () => {
 
   const handleRequestGenerate = () => {
     if (isGenerating || inFlightRef.current) return;
-    if (activePlan?.status === 'approved') {
-      Alert.alert(
-        'Regenerate approved plan?',
-        activePendingCount === 0
-          ? 'There are no active tasks for this day. Regenerating may replace the current approved timetable with an empty or break-only schedule. Your current approved plan will remain saved unless a new plan is generated successfully.'
-          : 'This will create a new draft from your current tasks and routine. Your approved timetable will remain saved until you successfully generate and approve the replacement.',
-        [
-          { text: 'Keep current plan', style: 'cancel' },
-          { text: 'Regenerate', onPress: () => { void handleGenerate(); } },
-        ]
-      );
+    if (activePlan?.status === 'approved' || activePendingCount === 0) {
+      setShowRegenerateConfirm(true);
       return;
     }
+    void handleGenerate();
+  };
+
+  const confirmRegenerate = () => {
+    setShowRegenerateConfirm(false);
     void handleGenerate();
   };
 
@@ -992,9 +993,9 @@ export const AIPlannerScreen: React.FC = () => {
               styles.generateBtn,
               styles.generateBtnInlineStop,
               { backgroundColor: colors.primary },
-              !isGenerating && activePendingCount === 0 && !activePlan && { opacity: 0.7 },
+
             ]}
-            disabled={!isGenerating && activePendingCount === 0 && !activePlan}
+            disabled={false}
             onPress={isGenerating ? handleStopGeneration : handleRequestGenerate}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -1959,6 +1960,33 @@ export const AIPlannerScreen: React.FC = () => {
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={applyRoutineTimePicker}>
                 <Text style={[styles.approveBtnText, { color: colors.white }]}>Use this time</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={showRegenerateConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRegenerateConfirm(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, SHADOWS.md, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              {activePlan?.status === 'approved' ? 'Regenerate approved plan?' : 'Generate a schedule without tasks?'}
+            </Text>
+            <Text style={[styles.modalSub, { color: colors.textMuted }]}>
+              {activePlan?.status === 'approved'
+                ? 'A new draft will be generated from your current tasks and routine. Your approved timetable stays saved unless the new draft is generated successfully.'
+                : 'There are no active tasks for this day. You can still generate a timetable with your routine, breaks and optional prayer timings.'}
+            </Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setShowRegenerateConfirm(false)}>
+                <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
+                <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
               </TouchableOpacity>
             </View>
           </View>
