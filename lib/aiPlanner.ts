@@ -241,6 +241,7 @@ export function validateAndNormalizeAIPlan(
         };
       }
       linkedTask = taskMap.get(taskId);
+      if (linkedTask?.status === 'Completed') return { valid: false, error: 'Completed tasks cannot be added to a daily schedule.' };
     }
 
     const priority: Priority = PRIORITY_OPTIONS.includes(
