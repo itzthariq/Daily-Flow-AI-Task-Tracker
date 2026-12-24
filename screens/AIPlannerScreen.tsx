@@ -1,0 +1,2166 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useApp } from '../lib/AppContext';
+import {
+  DailyAIPlan,
+  PRIORITY_META,
+  ScheduleBlock,
+  Task,
+} from '../lib/types';
+import { RADIUS, SHADOWS } from '../lib/theme';
+import {
+  addDaysISO,
+  formatDateLong,
+  formatDateShort,
+  formatTimeDisplay,
+  getTodayISO,
+  isTaskOverdue,
+} from '../lib/dateUtils';
+import {
+  changeScheduleBlockDuration,
+  checkIsOnline,
+  computeFreeTimeMinutes,
+  formatMinutesLabel,
+  generateAIDailyPlan,
+  getTimePeriodLabel,
+  insertBreakIntoSchedule,
+  moveBlockToTime,
+  recomputePlanTotals,
+  swapAdjacentScheduleBlocks,
+} from '../lib/aiPlanner';
+import { EmptyState, StatusBadge } from '../components/Badges';
+import { DatePickerModal } from '../components/DatePickerModal';
+import { GlassSurface } from '../components/GlassView';
+
+const INSTRUCTION_PRESETS = [
+  'I have an appointment at 4 PM.',
+  'Schedule difficult tasks in the morning.',
+  'Keep my evening free.',
+  'Give me more breaks today.',
+  'Move unfinished tasks to tomorrow.',
+];
+
+const BREAK_PRESETS = [10, 15, 20, 30];
+
+export const AIPlannerScreen: React.FC = () => {
+  const {
+    tasks,
+    categories,
+    aiPlans,
+    plannerPreferences,
+    colors,
+    isDark,
+    updatePlannerPreferences,
+    saveAIPlan,
+    approveAIPlan,
+    deleteAIPlan,
+    getAIPlanForDate,
+    openTaskDetail,
+    showConfirm,
+    showToast,
+  } = useApp();
+
+  const today = getTodayISO();
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [instructions, setInstructions] = useState('');
+  const [editMode, setEditMode] = useState(false);
+
+  // Generation state & duplicate-request guard
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [isOfflineErr, setIsOfflineErr] = useState(false);
+  const inFlightRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Draft preview (if user generates before saving, or edits live saved draft)
+  const storedPlan = getAIPlanForDate(selectedDate);
+  const [draftOverride, setDraftOverride] = useState<DailyAIPlan | null>(null);
+  const activePlan =
+    draftOverride && draftOverride.date === selectedDate
+      ? draftOverride
+      : storedPlan || null;
+
+  // Modals for Move Time, Change Duration, Add Break
+  const [movingBlock, setMovingBlock] = useState<ScheduleBlock | null>(null);
+  const [moveTimeInput, setMoveTimeInput] = useState('');
+  const [moveErr, setMoveErr] = useState('');
+
+  const [durationBlock, setDurationBlock] = useState<ScheduleBlock | null>(null);
+  const [durationInput, setDurationInput] = useState('');
+
+  const [addBreakOpen, setAddBreakOpen] = useState(false);
+  const [breakTimeInput, setBreakTimeInput] = useState('15:00');
+  const [breakDurInput, setBreakDurInput] = useState('15');
+  const [breakTitleInput, setBreakTitleInput] = useState('Short Break');
+  const [breakErr, setBreakErr] = useState('');
+
+  const taskMap = useMemo(
+    () => new Map<string, Task>(tasks.map((t) => [t.id, t])),
+    [tasks]
+  );
+
+  const overdueCount = useMemo(
+    () => tasks.filter((t) => isTaskOverdue(t, today)).length,
+    [tasks, today]
+  );
+
+  const activePendingCount = useMemo(
+    () => tasks.filter((t) => t.status !== 'Completed').length,
+    [tasks]
+  );
+
+  const savedPlanDates = useMemo(
+    () => aiPlans.map((p) => ({ date: p.date, status: p.status })).slice(0, 6),
+    [aiPlans]
+  );
+
+  const handleSelectDate = (nextDate: string) => {
+    setSelectedDate(nextDate);
+    setDraftOverride(null);
+    setAiError(null);
+    setIsOfflineErr(false);
+    setEditMode(false);
+  };
+
+  const handleGenerate = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    setIsGenerating(true);
+    setAiError(null);
+    setIsOfflineErr(false);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const result = await generateAIDailyPlan({
+        date: selectedDate,
+        tasks,
+        categories,
+        preferences: plannerPreferences,
+        instructions,
+        signal: controller.signal,
+      });
+
+      if (!result.ok) {
+        setAiError(result.error);
+        setIsOfflineErr(Boolean(result.offline));
+        return;
+      }
+
+      // Save as draft for user review before approving
+      setDraftOverride(result.plan);
+      await saveAIPlan(result.plan);
+      setEditMode(true);
+      showToast('Draft schedule generated — review & approve when ready');
+    } finally {
+      inFlightRef.current = false;
+      abortRef.current = null;
+      setIsGenerating(false);
+    }
+  };
+
+  const applyScheduleUpdate = async (
+    nextSchedule: ScheduleBlock[],
+    extra?: Partial<DailyAIPlan>
+  ) => {
+    if (!activePlan) return;
+    const totals = recomputePlanTotals(nextSchedule);
+    const updated: DailyAIPlan = {
+      ...activePlan,
+      ...extra,
+      schedule: nextSchedule,
+      total_productive_minutes: totals.total_productive_minutes,
+      total_break_minutes: totals.total_break_minutes,
+      updated_at: new Date().toISOString(),
+    };
+    setDraftOverride(updated);
+    await saveAIPlan(updated);
+  };
+
+  const handleSwapBlock = async (blockId: string, dir: 'up' | 'down') => {
+    if (!activePlan) return;
+    const next = swapAdjacentScheduleBlocks(activePlan.schedule, blockId, dir);
+    await applyScheduleUpdate(next);
+  };
+
+  const handleAdjustDuration = async (blockId: string, newMins: number) => {
+    if (!activePlan) return;
+    const next = changeScheduleBlockDuration(
+      activePlan.schedule,
+      blockId,
+      newMins
+    );
+    await applyScheduleUpdate(next);
+  };
+
+  const handleRemoveBlock = async (block: ScheduleBlock) => {
+    if (!activePlan) return;
+    const nextSchedule = activePlan.schedule.filter((b) => b.id !== block.id);
+    const nextUnscheduled = [...activePlan.unscheduled_tasks];
+    if (
+      block.type === 'task' &&
+      block.task_id &&
+      !nextUnscheduled.some((u) => u.task_id === block.task_id)
+    ) {
+      nextUnscheduled.push({
+        task_id: block.task_id,
+        title: block.title,
+        reason: 'Removed from schedule during review.',
+      });
+    }
+    await applyScheduleUpdate(nextSchedule, {
+      unscheduled_tasks: nextUnscheduled,
+    });
+    showToast('Removed from schedule', 'info');
+  };
+
+  const handleConfirmMoveTime = async () => {
+    if (!activePlan || !movingBlock) return;
+    const res = moveBlockToTime(
+      activePlan.schedule,
+      movingBlock.id,
+      moveTimeInput.trim()
+    );
+    if (!res.ok || !res.schedule) {
+      setMoveErr(res.error || 'Could not move block.');
+      return;
+    }
+    await applyScheduleUpdate(res.schedule);
+    setMovingBlock(null);
+    setMoveErr('');
+    showToast('Task moved');
+  };
+
+  const handleConfirmDurationModal = async () => {
+    if (!durationBlock) return;
+    const val = Number(durationInput);
+    if (isNaN(val) || val < 5 || val > 480) return;
+    await handleAdjustDuration(durationBlock.id, val);
+    setDurationBlock(null);
+    showToast('Duration updated');
+  };
+
+  const handleConfirmAddBreak = async () => {
+    if (!activePlan) return;
+    const dur = Number(breakDurInput);
+    if (isNaN(dur) || dur < 5 || dur > 180) {
+      setBreakErr('Enter duration between 5 and 180 minutes.');
+      return;
+    }
+    const res = insertBreakIntoSchedule(
+      activePlan.schedule,
+      breakTimeInput.trim(),
+      dur,
+      breakTitleInput
+    );
+    if (!res.ok || !res.schedule) {
+      setBreakErr(res.error || 'Could not add break.');
+      return;
+    }
+    await applyScheduleUpdate(res.schedule);
+    setAddBreakOpen(false);
+    setBreakErr('');
+    showToast('Break added to schedule');
+  };
+
+  const handleApprovePlan = async () => {
+    if (!activePlan) return;
+    await approveAIPlan(activePlan);
+    setDraftOverride(null);
+    setEditMode(false);
+  };
+
+  const overviewStats = useMemo(() => {
+    if (!activePlan) {
+      return {
+        plannedTasks: 0,
+        productiveMinutes: 0,
+        breakMinutes: 0,
+        freeMinutes: 0,
+      };
+    }
+    const plannedTasks = activePlan.schedule.filter(
+      (b) => b.type === 'task'
+    ).length;
+    const freeMinutes = computeFreeTimeMinutes(
+      activePlan.schedule,
+      plannerPreferences
+    );
+    return {
+      plannedTasks,
+      productiveMinutes: activePlan.total_productive_minutes,
+      breakMinutes: activePlan.total_break_minutes,
+      freeMinutes,
+    };
+  }, [activePlan, plannerPreferences]);
+
+  const online = checkIsOnline();
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Date Selector & Preferences Header */}
+      <View
+        style={[
+          styles.card,
+          SHADOWS.sm,
+          {
+            backgroundColor: colors.solidSurface,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <View style={styles.dateHeader}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.dateTitle, { color: colors.text }]}>
+              {formatDateLong(selectedDate)}
+            </Text>
+            <View style={styles.statusMetaRow}>
+              <Text style={[styles.dateSub, { color: colors.textMuted }]}>
+                {formatDateShort(selectedDate)} • {activePendingCount} active
+                task{activePendingCount === 1 ? '' : 's'}
+              </Text>
+              {activePlan ? (
+                <View
+                  style={[
+                    styles.planStatePill,
+                    {
+                      backgroundColor:
+                        activePlan.status === 'approved'
+                          ? colors.successLight
+                          : colors.warningLight,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.planStateText,
+                      {
+                        color:
+                          activePlan.status === 'approved'
+                            ? colors.success
+                            : colors.warning,
+                      },
+                    ]}
+                  >
+                    {activePlan.status === 'approved' ? 'Approved' : 'Draft'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.dateNav}>
+            <TouchableOpacity
+              style={[
+                styles.iconNavBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+              onPress={() => handleSelectDate(addDaysISO(selectedDate, -1))}
+            >
+              <Ionicons name="chevron-back" size={16} color={colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.todayBtn,
+                {
+                  backgroundColor:
+                    selectedDate === today
+                      ? colors.primaryLight
+                      : colors.surfaceMuted,
+                },
+              ]}
+              onPress={() => handleSelectDate(today)}
+            >
+              <Text
+                style={[
+                  styles.todayBtnText,
+                  {
+                    color:
+                      selectedDate === today
+                        ? colors.primary
+                        : colors.textSecondary,
+                  },
+                ]}
+              >
+                Today
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.iconNavBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+              onPress={() => handleSelectDate(addDaysISO(selectedDate, 1))}
+            >
+              <Ionicons name="chevron-forward" size={16} color={colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.iconNavBtn,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+              onPress={() => setDatePickerOpen(true)}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={16}
+                color={colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Saved Plans Strip (for offline access to past approved plans) */}
+        {savedPlanDates.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.savedStrip}
+          >
+            <Text style={[styles.savedLabel, { color: colors.textMuted }]}>
+              Saved:
+            </Text>
+            {savedPlanDates.map((sp) => {
+              const active = sp.date === selectedDate;
+              return (
+                <TouchableOpacity
+                  key={sp.date}
+                  style={[
+                    styles.savedChip,
+                    {
+                      backgroundColor: active
+                        ? colors.primaryLight
+                        : colors.surfaceMuted,
+                      borderColor: active
+                        ? colors.primaryBorder
+                        : colors.border,
+                    },
+                  ]}
+                  onPress={() => handleSelectDate(sp.date)}
+                >
+                  <View
+                    style={[
+                      styles.savedDot,
+                      {
+                        backgroundColor:
+                          sp.status === 'approved'
+                            ? colors.success
+                            : colors.warning,
+                      },
+                    ]}
+                  />
+                  <Text
+                    style={[
+                      styles.savedChipText,
+                      {
+                        color: active ? colors.primary : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    {formatDateShort(sp.date)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {/* Collapsible Routine Preferences */}
+        <TouchableOpacity
+          style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]}
+          onPress={() => setPrefsOpen((v) => !v)}
+        >
+          <View style={styles.prefsToggleLeft}>
+            <Ionicons
+              name="time-outline"
+              size={15}
+              color={colors.textSecondary}
+            />
+            <Text
+              style={[styles.prefsSummary, { color: colors.textSecondary }]}
+            >
+              Routine: {plannerPreferences.wakeUpTime}–
+              {plannerPreferences.bedTime} • Work{' '}
+              {plannerPreferences.workStartTime}–
+              {plannerPreferences.workEndTime} •{' '}
+              {plannerPreferences.breakMinutes}m breaks
+            </Text>
+          </View>
+          <Ionicons
+            name={prefsOpen ? 'chevron-up' : 'chevron-down'}
+            size={16}
+            color={colors.textMuted}
+          />
+        </TouchableOpacity>
+
+        {prefsOpen ? (
+          <View style={[styles.prefsBox, { borderTopColor: colors.borderLight }]}>
+            <View style={styles.prefsGrid}>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Wake-up
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={plannerPreferences.wakeUpTime}
+                  onChangeText={(v) =>
+                    updatePlannerPreferences({ wakeUpTime: v })
+                  }
+                  placeholder="07:00"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Bedtime
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={plannerPreferences.bedTime}
+                  onChangeText={(v) => updatePlannerPreferences({ bedTime: v })}
+                  placeholder="23:00"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Work Start
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={plannerPreferences.workStartTime}
+                  onChangeText={(v) =>
+                    updatePlannerPreferences({ workStartTime: v })
+                  }
+                  placeholder="09:00"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Work End
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={plannerPreferences.workEndTime}
+                  onChangeText={(v) =>
+                    updatePlannerPreferences({ workEndTime: v })
+                  }
+                  placeholder="18:00"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+            </View>
+            <View style={styles.breakPrefRow}>
+              <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                Preferred Break:
+              </Text>
+              {BREAK_PRESETS.map((bm) => {
+                const active = plannerPreferences.breakMinutes === bm;
+                return (
+                  <TouchableOpacity
+                    key={bm}
+                    style={[
+                      styles.breakChip,
+                      {
+                        backgroundColor: active
+                          ? colors.primaryLight
+                          : colors.surfaceMuted,
+                        borderColor: active
+                          ? colors.primaryBorder
+                          : colors.border,
+                      },
+                    ]}
+                    onPress={() =>
+                      updatePlannerPreferences({ breakMinutes: bm })
+                    }
+                  >
+                    <Text
+                      style={[
+                        styles.breakChipText,
+                        {
+                          color: active ? colors.primary : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {bm}m
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Instructions & Generate Controls */}
+      <View
+        style={[
+          styles.card,
+          SHADOWS.sm,
+          {
+            backgroundColor: colors.solidSurface,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          AI Instructions (Optional)
+        </Text>
+        <TextInput
+          style={[
+            styles.instructionsInput,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+              color: colors.text,
+            },
+          ]}
+          value={instructions}
+          onChangeText={setInstructions}
+          placeholder='e.g., "I have an appointment at 4 PM" or "Keep my evening free"'
+          placeholderTextColor={colors.textMuted}
+          multiline
+        />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.presetsRow}
+        >
+          {INSTRUCTION_PRESETS.map((preset) => (
+            <TouchableOpacity
+              key={preset}
+              style={[
+                styles.presetChip,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                },
+              ]}
+              onPress={() =>
+                setInstructions((prev) =>
+                  prev.trim() ? `${prev.trim()} ${preset}` : preset
+                )
+              }
+            >
+              <Text
+                style={[styles.presetText, { color: colors.textSecondary }]}
+              >
+                {preset}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {!online ? (
+          <View
+            style={[
+              styles.alertBox,
+              {
+                backgroundColor: colors.warningLight,
+                borderColor: `${colors.warning}44`,
+              },
+            ]}
+          >
+            <Ionicons
+              name="cloud-offline-outline"
+              size={16}
+              color={colors.warning}
+            />
+            <Text style={[styles.alertText, { color: colors.textSecondary }]}>
+              Offline mode: Generating new AI plans requires an internet
+              connection. Previously saved plans remain available below.
+            </Text>
+          </View>
+        ) : null}
+
+        {aiError ? (
+          <View
+            style={[
+              styles.alertBox,
+              {
+                backgroundColor: isOfflineErr
+                  ? colors.warningLight
+                  : colors.dangerLight,
+                borderColor: isOfflineErr
+                  ? `${colors.warning}44`
+                  : `${colors.danger}44`,
+              },
+            ]}
+          >
+            <Ionicons
+              name={
+                isOfflineErr ? 'cloud-offline-outline' : 'alert-circle-outline'
+              }
+              size={16}
+              color={isOfflineErr ? colors.warning : colors.danger}
+            />
+            <Text
+              style={[
+                styles.alertText,
+                { color: isOfflineErr ? colors.text : colors.danger },
+              ]}
+            >
+              {aiError}
+            </Text>
+            <TouchableOpacity
+              style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+              onPress={handleGenerate}
+              disabled={isGenerating}
+            >
+              <Text style={[styles.retryText, { color: colors.white }]}>
+                Retry
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        <View style={styles.generateActions}>
+          <TouchableOpacity
+            style={[
+              styles.generateBtn,
+              { backgroundColor: colors.primary },
+              (isGenerating || activePendingCount === 0) && { opacity: 0.7 },
+            ]}
+            disabled={isGenerating}
+            onPress={handleGenerate}
+            activeOpacity={0.85}
+          >
+            {isGenerating ? (
+              <ActivityIndicator size="small" color={colors.white} />
+            ) : (
+              <Ionicons name="sparkles" size={17} color={colors.white} />
+            )}
+            <Text style={[styles.generateBtnText, { color: colors.white }]}>
+              {isGenerating
+                ? 'Generating Schedule...'
+                : activePlan
+                ? 'Regenerate Plan'
+                : 'Generate My Day'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Active Plan Display or Empty State */}
+      {!activePlan ? (
+        <View
+          style={[
+            styles.card,
+            SHADOWS.sm,
+            {
+              backgroundColor: colors.solidSurface,
+              borderWidth: 1,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <EmptyState
+            icon="sparkles-outline"
+            title={
+              activePendingCount === 0
+                ? 'Add tasks first to build your AI schedule'
+                : `No schedule generated for ${formatDateShort(selectedDate)}`
+            }
+            description={
+              activePendingCount === 0
+                ? 'Create tasks in Tasks or Home, then tap Generate My Day for a balanced schedule.'
+                : 'Tap Generate My Day above to organize your tasks, breaks, and free time with Gemini.'
+            }
+          />
+        </View>
+      ) : (
+        <>
+          {/* Glass Daily Schedule Overview */}
+          <GlassSurface style={styles.card} intensity={38}>
+            <View style={styles.overviewTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Daily Schedule Overview
+                </Text>
+                <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
+                  {activePlan.summary}
+                </Text>
+              </View>
+              {overdueCount > 0 ? (
+                <View
+                  style={[
+                    styles.overduePill,
+                    { backgroundColor: colors.dangerLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="alert-circle"
+                    size={13}
+                    color={colors.danger}
+                  />
+                  <Text
+                    style={[styles.overdueText, { color: colors.danger }]}
+                  >
+                    {overdueCount} overdue
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+
+            <View
+              style={[
+                styles.overviewStats,
+                { borderTopColor: colors.borderLight },
+              ]}
+            >
+              <View style={styles.statCell}>
+                <Text style={[styles.statVal, { color: colors.text }]}>
+                  {overviewStats.plannedTasks}
+                </Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>
+                  Planned
+                </Text>
+              </View>
+              <View
+                style={[styles.statDiv, { backgroundColor: colors.border }]}
+              />
+              <View style={styles.statCell}>
+                <Text style={[styles.statVal, { color: colors.primary }]}>
+                  {formatMinutesLabel(overviewStats.productiveMinutes)}
+                </Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>
+                  Productive
+                </Text>
+              </View>
+              <View
+                style={[styles.statDiv, { backgroundColor: colors.border }]}
+              />
+              <View style={styles.statCell}>
+                <Text style={[styles.statVal, { color: colors.success }]}>
+                  {formatMinutesLabel(overviewStats.breakMinutes)}
+                </Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>
+                  Breaks
+                </Text>
+              </View>
+              <View
+                style={[styles.statDiv, { backgroundColor: colors.border }]}
+              />
+              <View style={styles.statCell}>
+                <Text style={[styles.statVal, { color: colors.textSecondary }]}>
+                  {formatMinutesLabel(overviewStats.freeMinutes)}
+                </Text>
+                <Text style={[styles.statLbl, { color: colors.textMuted }]}>
+                  Free Time
+                </Text>
+              </View>
+            </View>
+
+            {/* Review & Approve Toolbar */}
+            <View
+              style={[
+                styles.reviewBar,
+                { borderTopColor: colors.borderLight },
+              ]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: editMode
+                      ? colors.primaryLight
+                      : colors.surfaceMuted,
+                    borderColor: editMode
+                      ? colors.primaryBorder
+                      : colors.border,
+                  },
+                ]}
+                onPress={() => setEditMode((v) => !v)}
+              >
+                <Ionicons
+                  name="create-outline"
+                  size={15}
+                  color={editMode ? colors.primary : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: editMode ? colors.primary : colors.textSecondary },
+                  ]}
+                >
+                  {editMode ? 'Done Editing' : 'Edit Schedule'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: colors.surfaceMuted,
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  setBreakErr('');
+                  setAddBreakOpen(true);
+                }}
+              >
+                <Ionicons
+                  name="cafe-outline"
+                  size={15}
+                  color={colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.secondaryBtnText,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  Add Break
+                </Text>
+              </TouchableOpacity>
+
+              {activePlan.status !== 'approved' ? (
+                <TouchableOpacity
+                  style={[
+                    styles.approveBtn,
+                    { backgroundColor: colors.success },
+                  ]}
+                  onPress={handleApprovePlan}
+                >
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={16}
+                    color={colors.white}
+                  />
+                  <Text
+                    style={[styles.approveBtnText, { color: colors.white }]}
+                  >
+                    Approve Plan
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View
+                  style={[
+                    styles.approvedBadge,
+                    { backgroundColor: colors.successLight },
+                  ]}
+                >
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={15}
+                    color={colors.success}
+                  />
+                  <Text
+                    style={[styles.approvedText, { color: colors.success }]}
+                  >
+                    Approved
+                  </Text>
+                </View>
+              )}
+            </View>
+          </GlassSurface>
+
+          {/* Chronological Timeline */}
+          <View
+            style={[
+              styles.card,
+              SHADOWS.sm,
+              {
+                backgroundColor: colors.solidSurface,
+                borderWidth: 1,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={styles.timelineHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Timeline
+              </Text>
+              <TouchableOpacity
+                onPress={() =>
+                  showConfirm({
+                    title: 'Delete Saved Plan',
+                    message: `Remove the AI schedule for ${formatDateShort(
+                      selectedDate
+                    )}? Your actual tasks will not be affected.`,
+                    confirmText: 'Remove Plan',
+                    destructive: true,
+                    onConfirm: () => {
+                      setDraftOverride(null);
+                      deleteAIPlan(selectedDate);
+                    },
+                  })
+                }
+              >
+                <Text style={[styles.removePlanText, { color: colors.textMuted }]}>
+                  Clear Plan
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.timelineList}>
+              {activePlan.schedule.map((block, idx) => {
+                const prevPeriod =
+                  idx > 0
+                    ? getTimePeriodLabel(activePlan.schedule[idx - 1].start_time)
+                    : null;
+                const period = getTimePeriodLabel(block.start_time);
+                const showPeriodHeader = period !== prevPeriod;
+
+                const linkedTask = block.task_id
+                  ? taskMap.get(block.task_id)
+                  : undefined;
+                const isCompleted = linkedTask?.status === 'Completed';
+                const pMeta = PRIORITY_META[block.priority];
+
+                const isRest =
+                  block.type === 'break' ||
+                  block.type === 'meal' ||
+                  block.type === 'free';
+                const accentColor =
+                  block.type === 'break'
+                    ? colors.success
+                    : block.type === 'meal'
+                    ? colors.warning
+                    : block.type === 'free'
+                    ? colors.textMuted
+                    : block.type === 'routine'
+                    ? colors.blue
+                    : pMeta.color;
+
+                return (
+                  <View key={block.id}>
+                    {showPeriodHeader ? (
+                      <Text
+                        style={[
+                          styles.periodLabel,
+                          {
+                            color: colors.primary,
+                            marginTop: idx > 0 ? 10 : 0,
+                          },
+                        ]}
+                      >
+                        {period.toUpperCase()}
+                      </Text>
+                    ) : null}
+
+                    <View
+                      style={[
+                        styles.timelineRow,
+                        idx < activePlan.schedule.length - 1 && {
+                          borderBottomWidth: 1,
+                          borderBottomColor: colors.borderLight,
+                        },
+                        isCompleted && { opacity: 0.65 },
+                      ]}
+                    >
+                      {/* Time Column */}
+                      <View style={styles.timeCol}>
+                        <Text
+                          style={[styles.timeStart, { color: colors.text }]}
+                        >
+                          {formatTimeDisplay(block.start_time)}
+                        </Text>
+                        <Text
+                          style={[styles.timeEnd, { color: colors.textMuted }]}
+                        >
+                          {formatTimeDisplay(block.end_time)}
+                        </Text>
+                      </View>
+
+                      {/* Accent Bar */}
+                      <View
+                        style={[
+                          styles.accentBar,
+                          { backgroundColor: accentColor },
+                        ]}
+                      />
+
+                      {/* Content */}
+                      <View style={styles.blockContent}>
+                        <TouchableOpacity
+                          disabled={!linkedTask}
+                          onPress={() => {
+                            if (linkedTask) openTaskDetail(linkedTask.id);
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.blockTitle,
+                              {
+                                color: isRest
+                                  ? colors.textSecondary
+                                  : colors.text,
+                              },
+                              isCompleted && {
+                                textDecorationLine: 'line-through',
+                              },
+                            ]}
+                          >
+                            {block.title}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <View style={styles.blockMetaRow}>
+                          <View
+                            style={[
+                              styles.durPill,
+                              { backgroundColor: colors.surfaceMuted },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.durText,
+                                { color: colors.textSecondary },
+                              ]}
+                            >
+                              {block.duration_minutes}m
+                              {block.is_estimated_duration ? ' (Est.)' : ''}
+                            </Text>
+                          </View>
+
+                          {block.type === 'task' ? (
+                            <View
+                              style={[
+                                styles.durPill,
+                                {
+                                  backgroundColor: isDark
+                                    ? pMeta.darkBg
+                                    : pMeta.bg,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[styles.durText, { color: pMeta.color }]}
+                              >
+                                {block.priority}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View
+                              style={[
+                                styles.durPill,
+                                { backgroundColor: `${accentColor}1A` },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.durText,
+                                  { color: accentColor },
+                                ]}
+                              >
+                                {block.type === 'free'
+                                  ? 'Free Time'
+                                  : block.type === 'meal'
+                                  ? 'Meal'
+                                  : block.type === 'break'
+                                  ? 'Break'
+                                  : 'Routine'}
+                              </Text>
+                            </View>
+                          )}
+
+                          {linkedTask ? (
+                            <StatusBadge status={linkedTask.status} />
+                          ) : null}
+                        </View>
+
+                        {block.reason ? (
+                          <Text
+                            style={[
+                              styles.reasonText,
+                              { color: colors.textMuted },
+                            ]}
+                          >
+                            {block.reason}
+                          </Text>
+                        ) : null}
+
+                        {editMode ? (
+                          <View style={styles.editControls}>
+                            <TouchableOpacity
+                              style={[
+                                styles.editChip,
+                                { backgroundColor: colors.surfaceMuted },
+                              ]}
+                              onPress={() => handleSwapBlock(block.id, 'up')}
+                              disabled={idx === 0}
+                            >
+                              <Ionicons
+                                name="arrow-up"
+                                size={13}
+                                color={colors.textSecondary}
+                              />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[
+                                styles.editChip,
+                                { backgroundColor: colors.surfaceMuted },
+                              ]}
+                              onPress={() => handleSwapBlock(block.id, 'down')}
+                              disabled={idx === activePlan.schedule.length - 1}
+                            >
+                              <Ionicons
+                                name="arrow-down"
+                                size={13}
+                                color={colors.textSecondary}
+                              />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[
+                                styles.editChip,
+                                { backgroundColor: colors.surfaceMuted },
+                              ]}
+                              onPress={() => {
+                                setMovingBlock(block);
+                                setMoveTimeInput(block.start_time);
+                                setMoveErr('');
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.editChipText,
+                                  { color: colors.primary },
+                                ]}
+                              >
+                                Move
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[
+                                styles.editChip,
+                                { backgroundColor: colors.surfaceMuted },
+                              ]}
+                              onPress={() => {
+                                setDurationBlock(block);
+                                setDurationInput(
+                                  String(block.duration_minutes)
+                                );
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.editChipText,
+                                  { color: colors.primary },
+                                ]}
+                              >
+                                Duration
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[
+                                styles.editChip,
+                                { backgroundColor: colors.dangerLight },
+                              ]}
+                              onPress={() => handleRemoveBlock(block)}
+                            >
+                              <Ionicons
+                                name="trash-outline"
+                                size={13}
+                                color={colors.danger}
+                              />
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Unscheduled Tasks */}
+          {activePlan.unscheduled_tasks.length > 0 ? (
+            <View
+              style={[
+                styles.card,
+                SHADOWS.sm,
+                {
+                  backgroundColor: colors.solidSurface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Could Not Fit Today ({activePlan.unscheduled_tasks.length})
+              </Text>
+              <View style={styles.unscheduledList}>
+                {activePlan.unscheduled_tasks.map((u, idx) => (
+                  <TouchableOpacity
+                    key={`${u.task_id}_${idx}`}
+                    style={[
+                      styles.unscheduledRow,
+                      idx < activePlan.unscheduled_tasks.length - 1 && {
+                        borderBottomWidth: 1,
+                        borderBottomColor: colors.borderLight,
+                      },
+                    ]}
+                    onPress={() => {
+                      if (taskMap.has(u.task_id)) openTaskDetail(u.task_id);
+                    }}
+                  >
+                    <Text
+                      style={[styles.unscheduledTitle, { color: colors.text }]}
+                    >
+                      {u.title}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.unscheduledReason,
+                        { color: colors.textMuted },
+                      ]}
+                    >
+                      {u.reason}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {/* Recommendations */}
+          {activePlan.recommendations.length > 0 ? (
+            <View
+              style={[
+                styles.card,
+                SHADOWS.sm,
+                {
+                  backgroundColor: colors.solidSurface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                AI Recommendations
+              </Text>
+              <View style={styles.recList}>
+                {activePlan.recommendations.map((rec, i) => (
+                  <View key={i} style={styles.recRow}>
+                    <Ionicons
+                      name="bulb-outline"
+                      size={15}
+                      color={colors.primary}
+                    />
+                    <Text
+                      style={[styles.recText, { color: colors.textSecondary }]}
+                    >
+                      {rec}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </>
+      )}
+
+      <DatePickerModal
+        visible={datePickerOpen}
+        value={selectedDate}
+        title="Select Plan Date"
+        onSelect={handleSelectDate}
+        onClose={() => setDatePickerOpen(false)}
+      />
+
+      {/* Move Task Time Modal */}
+      <Modal
+        visible={!!movingBlock}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMovingBlock(null)}
+      >
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View
+            style={[
+              styles.modalCard,
+              SHADOWS.md,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              Move "{movingBlock?.title}"
+            </Text>
+            <Text style={[styles.modalSub, { color: colors.textMuted }]}>
+              Enter new start time (24h HH:mm). Duration:{' '}
+              {movingBlock?.duration_minutes}m
+            </Text>
+            {moveErr ? (
+              <Text style={{ color: colors.danger, fontSize: 12.5 }}>
+                {moveErr}
+              </Text>
+            ) : null}
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+              value={moveTimeInput}
+              onChangeText={(t) => {
+                setMoveTimeInput(t);
+                if (moveErr) setMoveErr('');
+              }}
+              placeholder="14:30"
+              placeholderTextColor={colors.textMuted}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalCancel, { borderColor: colors.border }]}
+                onPress={() => setMovingBlock(null)}
+              >
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSave, { backgroundColor: colors.primary }]}
+                onPress={handleConfirmMoveTime}
+              >
+                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                  Move
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Change Duration Modal */}
+      <Modal
+        visible={!!durationBlock}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDurationBlock(null)}
+      >
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View
+            style={[
+              styles.modalCard,
+              SHADOWS.md,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              Change Duration
+            </Text>
+            <Text style={[styles.modalSub, { color: colors.textMuted }]}>
+              {durationBlock?.title}
+            </Text>
+            <View style={styles.quickDurRow}>
+              {[15, 30, 45, 60, 90].map((m) => (
+                <TouchableOpacity
+                  key={m}
+                  style={[
+                    styles.breakChip,
+                    {
+                      backgroundColor:
+                        Number(durationInput) === m
+                          ? colors.primaryLight
+                          : colors.surfaceMuted,
+                      borderColor:
+                        Number(durationInput) === m
+                          ? colors.primaryBorder
+                          : colors.border,
+                    },
+                  ]}
+                  onPress={() => setDurationInput(String(m))}
+                >
+                  <Text
+                    style={{
+                      color:
+                        Number(durationInput) === m
+                          ? colors.primary
+                          : colors.textSecondary,
+                      fontWeight: '600',
+                      fontSize: 12.5,
+                    }}
+                  >
+                    {m}m
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+              value={durationInput}
+              onChangeText={setDurationInput}
+              keyboardType="numeric"
+              placeholder="Minutes (e.g. 45)"
+              placeholderTextColor={colors.textMuted}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalCancel, { borderColor: colors.border }]}
+                onPress={() => setDurationBlock(null)}
+              >
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSave, { backgroundColor: colors.primary }]}
+                onPress={handleConfirmDurationModal}
+              >
+                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                  Apply
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Add Break Modal */}
+      <Modal
+        visible={addBreakOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddBreakOpen(false)}
+      >
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+          <View
+            style={[
+              styles.modalCard,
+              SHADOWS.md,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              Add Break
+            </Text>
+            {breakErr ? (
+              <Text style={{ color: colors.danger, fontSize: 12.5 }}>
+                {breakErr}
+              </Text>
+            ) : null}
+            <TextInput
+              style={[
+                styles.modalInput,
+                {
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+              value={breakTitleInput}
+              onChangeText={setBreakTitleInput}
+              placeholder="Break title (e.g. Coffee Break, Walk)"
+              placeholderTextColor={colors.textMuted}
+            />
+            <View style={styles.prefsGrid}>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Start Time (HH:mm)
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={breakTimeInput}
+                  onChangeText={setBreakTimeInput}
+                  placeholder="15:00"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+              <View style={styles.prefField}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>
+                  Duration (min)
+                </Text>
+                <TextInput
+                  style={[
+                    styles.prefInput,
+                    {
+                      backgroundColor: colors.surfaceMuted,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                  value={breakDurInput}
+                  onChangeText={setBreakDurInput}
+                  keyboardType="numeric"
+                  placeholder="15"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </View>
+            </View>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalCancel, { borderColor: colors.border }]}
+                onPress={() => setAddBreakOpen(false)}
+              >
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSave, { backgroundColor: colors.primary }]}
+                onPress={handleConfirmAddBreak}
+              >
+                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                  Add Break
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 18,
+    paddingTop: 4,
+    paddingBottom: 24,
+    gap: 12,
+  },
+  card: {
+    borderRadius: RADIUS.lg,
+    padding: 15,
+    gap: 11,
+  },
+  dateHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  dateTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  statusMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+    flexWrap: 'wrap',
+  },
+  dateSub: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  planStatePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  planStateText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  dateNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  iconNavBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  todayBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  todayBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  savedStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  savedLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  savedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  savedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  savedChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  prefsToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 8,
+  },
+  prefsToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  prefsSummary: {
+    fontSize: 12,
+    fontWeight: '500',
+    flex: 1,
+  },
+  prefsBox: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 10,
+  },
+  prefsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  prefField: {
+    flex: 1,
+    minWidth: 110,
+    gap: 4,
+  },
+  prefLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  prefInput: {
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 13.5,
+    minWidth: 0,
+  },
+  breakPrefRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  breakChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  breakChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  instructionsInput: {
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13.5,
+    minHeight: 54,
+    textAlignVertical: 'top',
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  presetChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  presetText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  alertBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    padding: 10,
+  },
+  alertText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '500',
+  },
+  retryBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  retryText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  generateActions: {
+    flexDirection: 'row',
+  },
+  generateBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11.5,
+    borderRadius: 12,
+  },
+  generateBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  overviewTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  summaryText: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  overduePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  overdueText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  overviewStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statVal: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+  },
+  statLbl: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  statDiv: {
+    width: 1,
+    height: 22,
+  },
+  reviewBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  secondaryBtnText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  approveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 13,
+    paddingVertical: 7.5,
+    borderRadius: 10,
+    marginLeft: 'auto',
+  },
+  approveBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  approvedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    marginLeft: 'auto',
+  },
+  approvedText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  timelineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  removePlanText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  timelineList: {
+    gap: 2,
+  },
+  periodLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  timelineRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 10,
+  },
+  timeCol: {
+    width: 64,
+    gap: 1,
+  },
+  timeStart: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  timeEnd: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  accentBar: {
+    width: 3,
+    alignSelf: 'stretch',
+    borderRadius: 2,
+    minHeight: 30,
+  },
+  blockContent: {
+    flex: 1,
+    gap: 5,
+  },
+  blockTitle: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    lineHeight: 19,
+  },
+  blockMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+  },
+  durPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: RADIUS.pill,
+  },
+  durText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  reasonText: {
+    fontSize: 12,
+    lineHeight: 16.5,
+  },
+  editControls: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  editChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  unscheduledList: {
+    gap: 2,
+  },
+  unscheduledRow: {
+    paddingVertical: 8,
+    gap: 2,
+  },
+  unscheduledTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  unscheduledReason: {
+    fontSize: 12,
+  },
+  recList: {
+    gap: 7,
+  },
+  recRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  recText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  modalSub: {
+    fontSize: 12.5,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+  },
+  quickDurRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 4,
+  },
+  modalCancel: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  modalSave: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+});
