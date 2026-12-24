@@ -985,24 +985,31 @@ export const TaskFormModal: React.FC = () => {
       >
         <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
           <View style={[styles.timePickerCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Select Time</Text>
-            <Text style={[styles.hintText, { color: colors.textMuted }]}>Choose an hour, minute and AM/PM.</Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Due Time</Text>
+            <Text style={[styles.hintText, { color: colors.textMuted }]}>Choose the due hour, minute and AM/PM.</Text>
             <View style={styles.timePickerColumns}>
-              <ScrollView style={styles.timePickerColumn} showsVerticalScrollIndicator={false}>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>HOUR</Text>
+                <ScrollView style={styles.timePickerList} contentContainerStyle={styles.timePickerListContent} showsVerticalScrollIndicator={false}>
                 {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map((hour) => (
                   <TouchableOpacity key={hour} onPress={() => setTimeHour(hour)} style={[styles.timeOption, { backgroundColor: timeHour === hour ? colors.primaryLight : colors.surfaceMuted }]}>
                     <Text style={{ color: timeHour === hour ? colors.primary : colors.text }}>{hour}</Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
-              <ScrollView style={styles.timePickerColumn} showsVerticalScrollIndicator={false}>
+                </ScrollView>
+              </View>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>MINUTE</Text>
+                <ScrollView style={styles.timePickerList} contentContainerStyle={styles.timePickerListContent} showsVerticalScrollIndicator={false}>
                 {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((minute) => (
                   <TouchableOpacity key={minute} onPress={() => setTimeMinute(minute)} style={[styles.timeOption, { backgroundColor: timeMinute === minute ? colors.primaryLight : colors.surfaceMuted }]}>
                     <Text style={{ color: timeMinute === minute ? colors.primary : colors.text }}>{minute}</Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+                </ScrollView>
+              </View>
               <View style={styles.timePickerColumn}>
+                <Text style={[styles.timeColumnLabel, { color: colors.textMuted }]}>PERIOD</Text>
                 {(['AM', 'PM'] as const).map((period) => (
                   <TouchableOpacity key={period} onPress={() => setTimePeriod(period)} style={[styles.timeOption, { backgroundColor: timePeriod === period ? colors.primaryLight : colors.surfaceMuted }]}>
                     <Text style={{ color: timePeriod === period ? colors.primary : colors.text }}>{period}</Text>
@@ -1202,20 +1209,36 @@ const styles = StyleSheet.create({
     maxHeight: '80%',
     borderRadius: RADIUS.xl,
     borderWidth: 1,
-    padding: 20,
-    gap: 12,
+    padding: 24,
+    gap: 18,
   },
   timePickerColumns: {
     flexDirection: 'row',
     gap: 8,
-    height: 220,
+    height: 260,
+    gap: 12,
   },
   timePickerColumn: {
     flex: 1,
-    gap: 6,
+    minWidth: 0,
+    gap: 10,
+  },
+  timePickerList: {
+    flex: 1,
+    minHeight: 0,
+  },
+  timePickerListContent: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  timeColumnLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textAlign: 'center',
   },
   timeOption: {
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
