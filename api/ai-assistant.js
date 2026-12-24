@@ -390,9 +390,6 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  const rawHistory = Array.isArray(body.history)
-    ? body.history.slice(-MAX_HISTORY)
-    : [];
   const historyContents = rawHistory
     .filter(
       (h) =>
