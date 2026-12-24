@@ -80,6 +80,7 @@ function buildAssistantResponseSchema() {
               nullable: true,
             },
             due_date: { type: 'STRING', nullable: true },
+            due_time: { type: 'STRING', nullable: true },
             status: {
               type: 'STRING',
               enum: ['Pending', 'In Progress', 'Completed'],
@@ -147,6 +148,13 @@ function validateAndCleanOutput(parsed, validTaskIds) {
       continue;
     }
     if (
+      act.action_type === 'reschedule_due_date' &&
+      act.due_time != null &&
+      (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))
+    ) {
+      continue;
+    }
+    if (
       act.action_type === 'update_duration' &&
       (typeof act.estimated_minutes !== 'number' ||
         act.estimated_minutes <= 0 ||
@@ -186,6 +194,7 @@ function validateAndCleanOutput(parsed, validTaskIds) {
           : '',
       priority: act.priority || null,
       due_date: act.due_date || null,
+      due_time: act.due_time || null,
       status: act.status || null,
       estimated_minutes:
         typeof act.estimated_minutes === 'number'
@@ -357,15 +366,10 @@ module.exports = async function handler(req, res) {
     },
   ];
 
- const configuredModel =
-  process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-
-const modelCandidates = Array.from(
-  new Set([
-    configuredModel,
-    'gemini-3.5-flash-lite'
-  ])
-);
+  const configuredModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const modelCandidates = Array.from(
+    new Set([configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'])
+  );
 
   let lastError = 'Failed to reach AI Assistant.';
   let lastStatus = 502;
