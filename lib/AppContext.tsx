@@ -1153,7 +1153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           await createTask({
             title: action.payload.title,
             description: action.payload.description || '',
-            category_id: null,
+            category_id: action.payload.category_id || null,
             due_date: action.payload.due_date || '',
             due_time: action.payload.due_time || '',
             priority: action.payload.priority || 'Medium',
