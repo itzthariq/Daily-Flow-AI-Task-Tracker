@@ -118,6 +118,9 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
   }
 
   const seenSlots = [];
+  let shortBreakCount = 0;
+  let lunchCount = 0;
+  const scheduledTaskIds = new Set();
   for (const item of parsed.schedule) {
     if (!item || typeof item !== 'object') {
       return 'Schedule contains an invalid entry.';
@@ -141,16 +144,27 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
       return `Schedule referenced an unknown task_id (${item.task_id}).`;
     }
     if (item.type === 'task') {
+      if (scheduledTaskIds.has(String(item.task_id))) return 'Task ' + item.task_id + ' was scheduled more than once.';
+      scheduledTaskIds.add(String(item.task_id));
       if (startMin < constraints.wake || endMin > constraints.bed) return 'Task "' + item.title + '" is outside waking hours.';
       if (startMin < constraints.freeEnd && endMin > constraints.freeStart) return 'Task "' + item.title + '" overlaps protected free time.';
+    }
+    if (item.type === 'break') {
+      shortBreakCount += 1;
+      if (shortBreakCount > constraints.breakCount || endMin - startMin !== constraints.breakDuration) return 'Short breaks do not match saved preferences.';
+    }
+    if (item.type === 'meal') {
+      lunchCount += 1;
+      if (lunchCount > 1 || constraints.lunchDuration === 0 || endMin - startMin !== constraints.lunchDuration) return 'Lunch block does not match saved preferences.';
     }
     if (item.type === 'prayer') {
       const match = (constraints.prayerTimes || []).find((p) => p.name === item.title);
       if (!match || item.start_time !== match.time || endMin - startMin !== constraints.prayerDuration) return 'Prayer block "' + item.title + '" does not match verified timing and duration.';
     }
-    seenSlots.push({ startMin, endMin, title: item.title });
+    seenSlots.push({ startMin, endMin, title: item.title, type: item.type });
   }
 
+  if ((constraints.prayerTimes || []).length && seenSlots.filter((slot) => slot.type === 'prayer').length !== 5) return 'The schedule must include all five verified prayer blocks.';
   seenSlots.sort((a, b) => a.startMin - b.startMin);
   for (let i = 1; i < seenSlots.length; i++) {
     if (seenSlots[i].startMin < seenSlots[i - 1].endMin) {
@@ -444,7 +458,7 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      const validationErr = validateGeminiOutput(parsed, date, validTaskIds, { wake: timeToMinutes(wake), bed: timeToMinutes(bed), freeStart: timeToMinutes(freeStart), freeEnd: timeToMinutes(freeEnd), prayerTimes, prayerDuration });
+      const validationErr = validateGeminiOutput(parsed, date, validTaskIds, { wake: timeToMinutes(wake), bed: timeToMinutes(bed), freeStart: timeToMinutes(freeStart), freeEnd: timeToMinutes(freeEnd), prayerTimes, prayerDuration, breakCount, breakDuration, lunchDuration });
       if (validationErr) {
         lastError = `AI output failed schedule validation: ${validationErr}`;
         lastStatus = 502;
