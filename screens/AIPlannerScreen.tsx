@@ -1922,7 +1922,6 @@ export const AIPlannerScreen: React.FC = () => {
               keyboardType="numbers-and-punctuation"
               maxLength={5}
               selectTextOnFocus
-              autoFocus
             />
             <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Quick select</Text>
             <View style={styles.breakPrefRow}>
