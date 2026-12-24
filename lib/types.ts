@@ -315,7 +315,7 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   },
 };
 
-export type ScheduleItemType = 'task' | 'break' | 'meal' | 'free' | 'routine';
+export type ScheduleItemType = 'task' | 'break' | 'meal' | 'free' | 'routine' | 'prayer';
 
 export interface ScheduleBlock {
   id: string;
