@@ -433,35 +433,104 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
   if (!raw || typeof raw !== 'object') {
     return { ...DEFAULT_PLANNER_PREFERENCES };
   }
+
   const obj = raw as Record<string, unknown>;
-  const validHHMM = (v: unknown, fallback: string) =>
-    typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : fallback;
+  const validHHMM = (value: unknown, fallback: string) =>
+    typeof value === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value)
+      ? value
+      : fallback;
+  const boundedNumber = (
+    value: unknown,
+    fallback: number,
+    min: number,
+    max: number
+  ) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+      ? Math.round(value)
+      : fallback;
+  const defaults = DEFAULT_PLANNER_PREFERENCES;
+  const rawWeekend =
+    obj.weekendRoutine && typeof obj.weekendRoutine === 'object'
+      ? (obj.weekendRoutine as Record<string, unknown>)
+      : {};
+  const weekendDefaults = defaults.weekendRoutine;
+  const validDays = Array.isArray(obj.workDays)
+    ? [...new Set(obj.workDays.filter(
+        (day): day is number =>
+          typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6
+      ))].sort((a, b) => a - b)
+    : defaults.workDays;
+
+  const routineType = ['office', 'freelancer', 'student', 'flexible'].includes(
+    String(obj.routineType)
+  )
+    ? (obj.routineType as PlannerPreferences['routineType'])
+    : defaults.routineType;
+  const dayStyle = ['focused', 'balanced', 'relaxed', 'productive'].includes(
+    String(obj.dayStyle)
+  )
+    ? (obj.dayStyle as PlannerPreferences['dayStyle'])
+    : defaults.dayStyle;
+
   return {
-    wakeUpTime: validHHMM(
-      obj.wakeUpTime,
-      DEFAULT_PLANNER_PREFERENCES.wakeUpTime
+    wakeUpTime: validHHMM(obj.wakeUpTime, defaults.wakeUpTime),
+    bedTime: validHHMM(obj.bedTime, defaults.bedTime),
+    workStartTime: validHHMM(obj.workStartTime, defaults.workStartTime),
+    workEndTime: validHHMM(obj.workEndTime, defaults.workEndTime),
+    breakMinutes: boundedNumber(obj.breakMinutes, defaults.breakMinutes, 5, 60),
+    focusBlockMinutes: boundedNumber(
+      obj.focusBlockMinutes,
+      defaults.focusBlockMinutes,
+      15,
+      180
     ),
-    bedTime: validHHMM(obj.bedTime, DEFAULT_PLANNER_PREFERENCES.bedTime),
-    workStartTime: validHHMM(
-      obj.workStartTime,
-      DEFAULT_PLANNER_PREFERENCES.workStartTime
+    version: 1,
+    onboardingCompleted: obj.onboardingCompleted === true,
+    routineType,
+    dayStyle,
+    workDays: validDays.length ? validDays : defaults.workDays,
+    freeTimeMinutes: boundedNumber(obj.freeTimeMinutes, defaults.freeTimeMinutes, 0, 600),
+    breakCount: boundedNumber(obj.breakCount, defaults.breakCount, 0, 10),
+    lunchBreakMinutes: boundedNumber(
+      obj.lunchBreakMinutes,
+      defaults.lunchBreakMinutes,
+      0,
+      180
     ),
-    workEndTime: validHHMM(
-      obj.workEndTime,
-      DEFAULT_PLANNER_PREFERENCES.workEndTime
-    ),
-    breakMinutes:
-      typeof obj.breakMinutes === 'number' &&
-      obj.breakMinutes >= 5 &&
-      obj.breakMinutes <= 60
-        ? obj.breakMinutes
-        : DEFAULT_PLANNER_PREFERENCES.breakMinutes,
-    focusBlockMinutes:
-      typeof obj.focusBlockMinutes === 'number' &&
-      obj.focusBlockMinutes >= 15 &&
-      obj.focusBlockMinutes <= 180
-        ? obj.focusBlockMinutes
-        : DEFAULT_PLANNER_PREFERENCES.focusBlockMinutes,
+    weekendRoutineEnabled: obj.weekendRoutineEnabled !== false,
+    weekendRoutine: {
+      wakeUpTime: validHHMM(rawWeekend.wakeUpTime, weekendDefaults.wakeUpTime),
+      bedTime: validHHMM(rawWeekend.bedTime, weekendDefaults.bedTime),
+      workStartTime: validHHMM(
+        rawWeekend.workStartTime,
+        weekendDefaults.workStartTime
+      ),
+      workEndTime: validHHMM(rawWeekend.workEndTime, weekendDefaults.workEndTime),
+      freeTimeMinutes: boundedNumber(
+        rawWeekend.freeTimeMinutes,
+        weekendDefaults.freeTimeMinutes,
+        0,
+        600
+      ),
+      breakCount: boundedNumber(
+        rawWeekend.breakCount,
+        weekendDefaults.breakCount,
+        0,
+        10
+      ),
+      breakMinutes: boundedNumber(
+        rawWeekend.breakMinutes,
+        weekendDefaults.breakMinutes,
+        5,
+        60
+      ),
+      lunchBreakMinutes: boundedNumber(
+        rawWeekend.lunchBreakMinutes,
+        weekendDefaults.lunchBreakMinutes,
+        0,
+        180
+      ),
+    },
   };
 }
 
