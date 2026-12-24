@@ -394,10 +394,10 @@ module.exports = async function handler(req, res) {
       const before = userText.slice(0, countryFound.index);
       const after = userText.slice(countryFound.index + countryFound[0].length);
       const rawCity = (
-        before.match(/(?:^|[,;&-]|\band\b|\bin\b|\bat\b)\s*([A-Za-z][A-Za-z .'-]{1,70})\s*$/i)?.[1]
+        before.replace(/[ ,;&-]+$/, '').replace(/\s+(?:and|in|at)$/i, '').match(/([A-Za-z][A-Za-z .'-]{1,70})$/)?.[1]
         || after.match(/^\s*(?:[,;&-]|\band\b)?\s*([A-Za-z][A-Za-z .'-]{1,70})/i)?.[1]
         || ''
-      ).trim().replace(/^(?:i am in|i'm in|my city is|city is|location is)\s+/i, '').replace(/\s+(?:and|in|at)$/i, '').replace(/[,.;&-]+$/, '').trim();
+      ).trim().replace(/^(?:i am in|i'm in|i am from|i'm from|my city is|city is|location is)\s+/i, '').replace(/\s+(?:and|in|at)$/i, '').replace(/[,.;&-]+$/, '').trim();
       if (rawCity && !/^(?:prayer|prayers|salah|salat|namaz|times?)$/i.test(rawCity)) {
         locationMatch = [userText, rawCity, canonical];
       }
