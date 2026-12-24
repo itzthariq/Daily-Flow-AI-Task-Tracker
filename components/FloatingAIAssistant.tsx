@@ -710,7 +710,7 @@ export const FloatingAIAssistant: React.FC = () => {
                     height: inputHeight,
                     minHeight: 42,
                     maxHeight: 112,
-                    ...(Platform.OS === 'web' ? ({ whiteSpace: 'pre-wrap', overflowY: 'auto', resize: 'none' } as any) : {}),
+                    ...(Platform.OS === 'web' ? ({ whiteSpace: 'pre-wrap', overflowY: 'auto', scrollbarWidth: 'none', msOverflowStyle: 'none', resize: 'none' } as any) : {}),
                   },
                 ]}
                 value={inputText}
