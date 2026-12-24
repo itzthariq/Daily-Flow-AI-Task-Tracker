@@ -78,8 +78,7 @@ export const AIPlannerScreen: React.FC = () => {
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
-  const [pickerHour, setPickerHour] = useState('07');
-  const [pickerMinute, setPickerMinute] = useState('00');
+  const [pickerTimeInput, setPickerTimeInput] = useState('07:00');
   const [instructions, setInstructions] = useState('');
   const [includePrayerTimes, setIncludePrayerTimes] = useState(false);
   const [prayerCity, setPrayerCity] = useState('');
@@ -93,6 +92,8 @@ export const AIPlannerScreen: React.FC = () => {
   const [isOfflineErr, setIsOfflineErr] = useState(false);
   const inFlightRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+  const generationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const generationStopReasonRef = useRef<'manual' | 'timeout' | null>(null);
 
   // Draft preview (if user generates before saving, or edits live saved draft)
   const storedPlan = getAIPlanForDate(selectedDate);
@@ -137,15 +138,17 @@ export const AIPlannerScreen: React.FC = () => {
   );
 
   const openRoutineTimePicker = (value: string, weekend: boolean, field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime') => {
-    const [hour = '07', minute = '00'] = value.split(':');
-    setPickerHour(hour);
-    setPickerMinute(minute);
+    setPickerTimeInput(value);
     setTimePickerTarget({ weekend, field });
   };
 
   const applyRoutineTimePicker = () => {
     if (!timePickerTarget) return;
-    const value = `${pickerHour.padStart(2, '0')}:${pickerMinute.padStart(2, '0')}`;
+    const value = pickerTimeInput.trim();
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      showToast('Enter a valid time in 24-hour format, such as 07:30.');
+      return;
+    }
     if (timePickerTarget.weekend) {
       updatePlannerPreferences({
         weekendRoutine: {
@@ -180,6 +183,13 @@ export const AIPlannerScreen: React.FC = () => {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    generationStopReasonRef.current = null;
+    generationTimeoutRef.current = setTimeout(() => {
+      if (!inFlightRef.current) return;
+      generationStopReasonRef.current = 'timeout';
+      setAiError('Generation took longer than 15 seconds and was stopped. You can start it again.');
+      controller.abort();
+    }, 15000);
 
     try {
       const result = await generateAIDailyPlan({
@@ -192,6 +202,7 @@ export const AIPlannerScreen: React.FC = () => {
         signal: controller.signal,
       });
 
+      if (generationStopReasonRef.current) return;
       if (!result.ok) {
         setAiError(result.error);
         setIsOfflineErr(Boolean(result.offline));
@@ -204,10 +215,21 @@ export const AIPlannerScreen: React.FC = () => {
       setEditMode(true);
       showToast('Draft schedule generated — review & approve when ready');
     } finally {
+      if (generationTimeoutRef.current) clearTimeout(generationTimeoutRef.current);
+      generationTimeoutRef.current = null;
       inFlightRef.current = false;
       abortRef.current = null;
       setIsGenerating(false);
     }
+  };
+
+  const handleStopGeneration = () => {
+    if (!inFlightRef.current) return;
+    generationStopReasonRef.current = 'manual';
+    if (generationTimeoutRef.current) clearTimeout(generationTimeoutRef.current);
+    generationTimeoutRef.current = null;
+    setAiError('Generation stopped. You can start it again whenever you are ready.');
+    abortRef.current?.abort();
   };
 
   const applyScheduleUpdate = async (
@@ -957,18 +979,29 @@ export const AIPlannerScreen: React.FC = () => {
             activeOpacity={0.85}
           >
             {isGenerating ? (
-              <ActivityIndicator size="small" color={colors.white} />
+              <>
+                <ActivityIndicator size="small" color={colors.white} />
+                <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
+              </>
             ) : (
-              <Ionicons name="sparkles" size={17} color={colors.white} />
+              <>
+                <Ionicons name="sparkles" size={17} color={colors.white} />
+                <Text style={[styles.generateBtnText, { color: colors.white }]}>
+                  {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
+                </Text>
+              </>
             )}
-            <Text style={[styles.generateBtnText, { color: colors.white }]}>
-              {isGenerating
-                ? 'Generating Schedule...'
-                : activePlan
-                ? 'Regenerate Plan'
-                : 'Generate My Day'}
-            </Text>
           </TouchableOpacity>
+          {isGenerating ? (
+            <TouchableOpacity
+              style={[styles.stopGenerateBtn, { borderColor: colors.danger, backgroundColor: colors.dangerLight }]}
+              onPress={handleStopGeneration}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="stop-circle-outline" size={17} color={colors.danger} />
+              <Text style={[styles.stopGenerateText, { color: colors.danger }]}>Stop</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -1878,31 +1911,29 @@ export const AIPlannerScreen: React.FC = () => {
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Select the hour and minutes, or type a time directly in the field.</Text>
-            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Hour</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timePickerOptions}>
-              {Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')).map((hour) => (
-                <TouchableOpacity key={hour} style={[styles.breakChip, {
-                  backgroundColor: pickerHour === hour ? colors.primaryLight : colors.surfaceMuted,
-                  borderColor: pickerHour === hour ? colors.primaryBorder : colors.border,
-                }]} onPress={() => setPickerHour(hour)}>
-                  <Text style={[styles.breakChipText, { color: pickerHour === hour ? colors.primary : colors.textSecondary }]}>{hour}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Minutes</Text>
+            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Type a time directly or choose a common time below. Use 24-hour format.</Text>
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Time (HH:mm)</Text>
+            <TextInput
+              style={[styles.timeEntryInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.primaryBorder, color: colors.text }]}
+              value={pickerTimeInput}
+              onChangeText={(value) => setPickerTimeInput(value.replace(/[^0-9:]/g, '').slice(0, 5))}
+              placeholder="07:30"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              selectTextOnFocus
+              autoFocus
+            />
+            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Quick select</Text>
             <View style={styles.breakPrefRow}>
-              {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((minute) => (
-                <TouchableOpacity key={minute} style={[styles.breakChip, {
-                  backgroundColor: pickerMinute === minute ? colors.primaryLight : colors.surfaceMuted,
-                  borderColor: pickerMinute === minute ? colors.primaryBorder : colors.border,
-                }]} onPress={() => setPickerMinute(minute)}>
-                  <Text style={[styles.breakChipText, { color: pickerMinute === minute ? colors.primary : colors.textSecondary }]}>{minute}</Text>
+              {['06:00', '07:00', '08:00', '09:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00', '21:00'].map((time) => (
+                <TouchableOpacity key={time} style={[styles.breakChip, {
+                  backgroundColor: pickerTimeInput === time ? colors.primaryLight : colors.surfaceMuted,
+                  borderColor: pickerTimeInput === time ? colors.primaryBorder : colors.border,
+                }]} onPress={() => setPickerTimeInput(time)}>
+                  <Text style={[styles.breakChipText, { color: pickerTimeInput === time ? colors.primary : colors.textSecondary }]}>{time}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
-            <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-              <Text style={[styles.timePickerPreview, { color: colors.text }]}>{pickerHour}:{pickerMinute}</Text>
             </View>
             <View style={styles.modalActions}>
               <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setTimePickerTarget(null)}>
@@ -2212,6 +2243,9 @@ const styles = StyleSheet.create({
   prayerToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   prayerSwitch: { width: 42, height: 24, borderRadius: 14, padding: 3, justifyContent: 'center' },
   prayerSwitchThumb: { width: 18, height: 18, borderRadius: 9 },
+  timeEntryInput: { borderWidth: 1, borderRadius: 12, minHeight: 56, paddingHorizontal: 16, fontSize: 24, fontWeight: '800', textAlign: 'center', letterSpacing: 1 },
+  stopGenerateBtn: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  stopGenerateText: { fontSize: 14, fontWeight: '700' },
   routineContinueBtn: {
     width: '100%',
     minHeight: 46,
