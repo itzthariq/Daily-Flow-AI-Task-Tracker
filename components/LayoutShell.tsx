@@ -481,8 +481,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                     style={[
                       styles.bottomLabel,
                       {
-                        color: isActive ? colors.primary : colors.textMuted,
-                        fontWeight: isActive ? '700' : '500',
+                        color: item.route === 'AIPlanner' ? colors.primary : isActive ? colors.primary : colors.textMuted,
+                        fontWeight: item.route === 'AIPlanner' || isActive ? '700' : '500',
                       },
                     ]}
                     numberOfLines={1}
