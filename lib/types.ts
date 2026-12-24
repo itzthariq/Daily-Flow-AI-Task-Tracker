@@ -302,6 +302,7 @@ export interface DailyAIPlan {
 // Phase 2: Floating AI Productivity Assistant Types
 export type AssistantActionType =
   | 'update_priority'
+  | 'update_task_title'
   | 'reschedule_due_date'
   | 'update_status'
   | 'update_duration'
@@ -320,6 +321,7 @@ export interface ProposedTaskAction {
   proposed_value: string;
   payload: {
     title?: string;
+    new_title?: string;
     description?: string;
     category_id?: string;
     priority?: Priority;
