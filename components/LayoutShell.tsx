@@ -705,7 +705,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 5,
     paddingHorizontal: 6,
-    overflow: 'hidden',
+    overflow: 'visible',
   },
   bottomTab: {
     flex: 1,
