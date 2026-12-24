@@ -155,6 +155,20 @@ function validateAndCleanOutput(parsed, validTaskIds) {
       continue;
     }
     if (
+      act.action_type === 'create_task' &&
+      act.due_time != null &&
+      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
+    ) {
+      continue;
+    }
+    if (
+      act.action_type === 'create_task' &&
+      act.due_date != null &&
+      (typeof act.due_date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(act.due_date))
+    ) {
+      continue;
+    }
+    if (
       act.action_type === 'update_duration' &&
       (typeof act.estimated_minutes !== 'number' ||
         act.estimated_minutes <= 0 ||
