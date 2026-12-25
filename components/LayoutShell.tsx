@@ -310,7 +310,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
         </View>
 
         <View style={[styles.floatingNavWrap, { paddingBottom: Math.max(8, insets.bottom + 4) }]} pointerEvents="box-none">
-          <View style={[styles.floatingBar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <View style={[styles.floatingBar, { backgroundColor: colors.glassNav, borderColor: colors.glassBorder }]}>
             {PRIMARY_NAV_ITEMS.map((item) => {
               const isActive = activeRoute === item.route;
               const badge = item.route === 'Tasks' ? overdueCount : item.route === 'Home' ? todayPendingCount : 0;
