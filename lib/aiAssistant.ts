@@ -262,7 +262,7 @@ export function normalizeAssistantResponse(
         payload.due_date = a.due_date;
       }
       if (a.due_time !== undefined) {
-        if (typeof a.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) continue;
+        if (typeof a.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)) continue;
         payload.due_time = a.due_time;
       }
       if (a.priority !== undefined) {
@@ -305,7 +305,7 @@ export function normalizeAssistantResponse(
       if (typeof a.category_id !== 'string' || !categoryIds.has(a.category_id)) continue;
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
       if (!isValidISODate(a.due_date)) continue;
-      if (typeof a.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) continue;
+        if (typeof a.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)) continue;
       if (a.estimated_minutes != null && (typeof a.estimated_minutes !== 'number' || !Number.isFinite(a.estimated_minutes) || a.estimated_minutes <= 0 || a.estimated_minutes > 480)) continue;
       payload.title = tTitle;
       payload.category_id = a.category_id;
