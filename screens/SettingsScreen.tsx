@@ -321,7 +321,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 2. APPEARANCE */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           Appearance
         </Text>
         <View
@@ -376,7 +376,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 3. NOTIFICATIONS */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           Notifications
         </Text>
         <View
@@ -578,7 +578,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 4. CATEGORIES SUMMARY -> DEDICATED MANAGE MODAL */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           Task Categories
         </Text>
         <TouchableOpacity
@@ -629,7 +629,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 5. BACKUP & RESTORE */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           Data & Backup
         </Text>
         <View
@@ -740,7 +740,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 6. DATA MANAGEMENT */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           Maintenance
         </Text>
         <View
@@ -817,7 +817,7 @@ export const SettingsScreen: React.FC = () => {
 
       {/* 7. ABOUT */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
           App
         </Text>
         <View
