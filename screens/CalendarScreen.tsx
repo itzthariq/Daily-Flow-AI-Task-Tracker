@@ -238,7 +238,7 @@ export const CalendarScreen: React.FC = () => {
                             styles.cellNum,
                             {
                               color: isSelected
-                                ? colors.white
+                                ? colors.onPrimary
                                 : isToday
                                 ? colors.primary
                                 : colors.text,
@@ -309,7 +309,7 @@ export const CalendarScreen: React.FC = () => {
                           styles.cellNum,
                           {
                             color: isSelected
-                              ? colors.white
+                              ? colors.onPrimary
                               : isToday
                               ? colors.primary
                               : colors.text,
