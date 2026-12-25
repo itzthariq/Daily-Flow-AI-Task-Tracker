@@ -857,7 +857,7 @@ export const AIPlannerScreen: React.FC = () => {
                     setRoutineStep(1);
                     showToast('Your daily routine has been saved.');
                   }}>
-                    <Text style={[styles.approveBtnText, { color: colors.white }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
+                    <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -1067,7 +1067,7 @@ export const AIPlannerScreen: React.FC = () => {
               ) : (
                 <>
                   <Ionicons name="sparkles" size={17} color={colors.onPrimary} />
-                  <Text style={[styles.generateBtnText, { color: colors.white }]}>
+                  <Text style={[styles.generateBtnText, { color: colors.onPrimary }]}>
                     {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
                   </Text>
                 </>
@@ -1868,7 +1868,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmDurationModal}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Apply
                 </Text>
               </TouchableOpacity>
