@@ -104,6 +104,12 @@ function buildAssistantResponseSchema() {
   };
 }
 
+function isValidISODate(value) {
+  if (typeof value !== 'string' || value.length !== 10 || value[4] !== '-' || value[7] !== '-') return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
   if (!parsed || typeof parsed !== 'object') {
     return { error: 'AI returned an invalid JSON object.' };
@@ -144,11 +150,8 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     ) {
       continue;
     }
-    if (
-      act.action_type === 'update_task_title' &&
-      act.due_time != null &&
-      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
-    ) continue;
+    if (act.action_type === 'update_task_title' && act.due_date != null && !isValidISODate(act.due_date)) continue;
+    if (act.action_type === 'update_task_title' && act.due_time != null && (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))) continue;
     if (
       act.action_type === 'update_task_title' &&
       act.priority != null &&
@@ -162,27 +165,22 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     }
     if (
       act.action_type === 'reschedule_due_date' &&
-      (typeof act.due_date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date))
+      !isValidISODate(act.due_date)
     ) {
       continue;
     }
-    if (
-      act.action_type === 'reschedule_due_date' &&
-      act.due_time != null &&
-      (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))
-    ) {
+    if (act.action_type === 'reschedule_due_date' && act.due_time != null && (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))) {
       continue;
     }
     if (act.action_type === 'create_task') {
       if (
-        typeof act.category_id !== 'string' ||
-        !validCategoryIds.has(act.category_id) ||
+        typeof act.task_title !== 'string' || !act.task_title.trim() || act.task_title.trim().length > 160 ||
+        typeof act.category_id !== 'string' || !validCategoryIds.has(act.category_id) ||
         !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority) ||
-        typeof act.due_date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date) ||
-        typeof act.due_time !== 'string' ||
-        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time)
+        !isValidISODate(act.due_date) ||
+        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
+        (act.estimated_minutes != null && (!Number.isInteger(act.estimated_minutes) || act.estimated_minutes < 1 || act.estimated_minutes > 480)) ||
+        (act.description != null && typeof act.description !== 'string')
       ) {
         continue;
       }
@@ -542,9 +540,7 @@ module.exports = async function handler(req, res) {
     'Keep replies concise, friendly, and mobile-friendly.',
   ].join('\n');
 
-  const referenceToday = typeof ctx.today === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(ctx.today)
-    ? ctx.today
-    : '';
+  const referenceToday = isValidISODate(ctx.today) ? ctx.today : '';
   const referenceTomorrow = referenceToday
     ? (() => {
         const date = new Date(`${referenceToday}T12:00:00.000Z`);
@@ -666,3 +662,6 @@ const modelCandidates = Array.from(
     code: lastStatus === 429 ? 'GEMINI_QUOTA' : 'GEMINI_ERROR',
   });
 };
+
+module.exports.validateAndCleanOutput = validateAndCleanOutput;
+module.exports.isValidISODate = isValidISODate;
