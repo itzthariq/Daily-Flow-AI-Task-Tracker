@@ -54,7 +54,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
     tasks,
     settings,
     colors,
-    isDark,
   } = useApp();
 
   const today = getTodayISO();
@@ -403,6 +402,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   quickAddBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -526,6 +526,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   topAddBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -568,6 +569,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   mobileAddBtn: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -597,30 +599,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-  },
-  aiPlannerCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    marginTop: -11,
-    marginBottom: 1,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#7659ED',
-    shadowOpacity: 0.34,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 14,
-    zIndex: 5,
-  },
-  aiPlannerCircleActive: {
-    borderWidth: 2.5,
-    shadowOpacity: 0.48,
-    shadowRadius: 10,
-    elevation: 7,
   },
   bottomIconPill: {
     position: 'relative',
