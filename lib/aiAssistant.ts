@@ -15,6 +15,12 @@ import {
 import { generateId, getTodayISO, getWeekDates, isTaskOverdue } from './dateUtils';
 import { checkIsOnline } from './aiPlanner';
 
+function isValidISODate(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length !== 10 || value[4] !== '-' || value[7] !== '-') return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 export const ASSISTANT_SUGGESTED_PROMPTS = [
   'What should I focus on today?',
   'Analyse my pending tasks.',
@@ -258,10 +264,7 @@ export function normalizeAssistantResponse(
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
       payload.priority = a.priority as Priority;
     } else if (actionType === 'reschedule_due_date') {
-      if (
-        typeof a.due_date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(a.due_date)
-      ) {
+      if (!isValidISODate(a.due_date)) {
         continue;
       }
       payload.due_date = a.due_date;
