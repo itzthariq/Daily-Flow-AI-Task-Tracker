@@ -1971,7 +1971,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmAddBreak}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Add Break
                 </Text>
               </TouchableOpacity>
