@@ -272,13 +272,6 @@ export const FloatingAIAssistant: React.FC = () => {
     showToast('Suggestion dismissed', 'info');
   };
 
-  const handleNewChat = () => {
-    if (inFlightRef.current) return;
-    setMessages([]);
-    setLastFailedPrompt(null);
-    setInputText('');
-  };
-
   if (!isVisible && !chatOpen) return null;
 
   return (
@@ -352,7 +345,11 @@ export const FloatingAIAssistant: React.FC = () => {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.headerTitle, { color: colors.text }]}>
+                  <Text
+                    style={[styles.headerTitle, { color: colors.text }]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
                     DailyFlow AI Assistant
                   </Text>
                   <Text
@@ -365,29 +362,6 @@ export const FloatingAIAssistant: React.FC = () => {
               </View>
 
               <View style={styles.headerActions}>
-                {messages.length > 0 ? (
-                  <TouchableOpacity
-                    style={[
-                      styles.newChatBtn,
-                      { backgroundColor: colors.surfaceMuted },
-                    ]}
-                    onPress={handleNewChat}
-                  >
-                    <Ionicons
-                      name="refresh-outline"
-                      size={14}
-                      color={colors.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.newChatText,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      New Chat
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
                 <TouchableOpacity
                   onPress={() => setChatOpen(false)}
                   style={[
@@ -497,7 +471,7 @@ export const FloatingAIAssistant: React.FC = () => {
                             styles.bubbleText,
                             {
                               color: isUser
-                                ? colors.white
+                                ? colors.onPrimary
                                 : msg.isError
                                 ? colors.danger
                                 : colors.text,
@@ -738,7 +712,7 @@ export const FloatingAIAssistant: React.FC = () => {
                 style={[
                   styles.input,
                   {
-                    backgroundColor: colors.surfaceMuted,
+                    backgroundColor: colors.solidSurface,
                     borderColor: colors.border,
                     color: colors.text,
                     height: inputHeight,
@@ -854,31 +828,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
+    flexShrink: 1,
   },
   headerSub: {
     fontSize: 11.5,
     fontWeight: '500',
-    marginTop: 1,
+    marginTop: 3,
+    lineHeight: 15,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  newChatBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-  },
-  newChatText: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   closeBtn: {
     width: 30,
@@ -892,7 +856,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    gap: 12,
+    gap: 14,
   },
   welcomeBox: {
     alignItems: 'center',
@@ -937,8 +901,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   msgWrap: {
-    gap: 8,
-    maxWidth: '90%',
+    gap: 9,
+    maxWidth: '88%',
   },
   msgWrapUser: {
     alignSelf: 'flex-end',
@@ -948,9 +912,9 @@ const styles = StyleSheet.create({
   },
   bubble: {
     borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    gap: 9,
   },
   bubbleText: {
     fontSize: 14,
@@ -1055,19 +1019,20 @@ const styles = StyleSheet.create({
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
+    gap: 9,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderTopWidth: 1,
   },
   input: {
     flex: 1,
     minWidth: 0,
     borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    borderRadius: 18,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
     fontSize: 14,
+    lineHeight: 19,
   },
   sendBtn: {
     width: 38,
