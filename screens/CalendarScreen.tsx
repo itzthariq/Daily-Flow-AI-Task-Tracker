@@ -388,8 +388,8 @@ export const CalendarScreen: React.FC = () => {
               onPress={() => openTaskForm({ prefillDate: selectedDate })}
               activeOpacity={0.85}
             >
-              <Ionicons name="add" size={16} color={colors.white} />
-              <Text style={[styles.addOnDateText, { color: colors.white }]}>
+              <Ionicons name="add" size={16} color={colors.onPrimary} />
+              <Text style={[styles.addOnDateText, { color: colors.onPrimary }]}>
                 New Task
               </Text>
             </TouchableOpacity>
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 120,
   },
   layout: {
     gap: 12,
