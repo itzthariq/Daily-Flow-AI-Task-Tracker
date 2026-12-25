@@ -115,8 +115,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 onPress={() => openTaskForm()}
                 activeOpacity={0.85}
               >
-                <Ionicons name="add" size={18} color={colors.isDark ? '#20251D' : colors.white} />
-                <Text style={[styles.quickAddText, { color: colors.isDark ? '#20251D' : colors.white }]}>
+                <Ionicons name="add" size={18} color={colors.onPrimary} />
+                <Text style={[styles.quickAddText, { color: colors.onPrimary }]}>
                   New Task
                 </Text>
               </TouchableOpacity>
