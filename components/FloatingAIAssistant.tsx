@@ -18,7 +18,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useApp } from '../lib/AppContext';
 import { AssistantMessage, NavRoute, ProposedTaskAction } from '../lib/types';
 import { RADIUS, SHADOWS } from '../lib/theme';
-import { formatDateShort, generateId } from '../lib/dateUtils';
+import { generateId } from '../lib/dateUtils';
 import {
   ASSISTANT_SUGGESTED_PROMPTS,
   buildAssistantContext,
@@ -43,6 +43,7 @@ export const FloatingAIAssistant: React.FC = () => {
     detailTaskId,
     confirmState,
     colors,
+    settings,
     showToast,
   } = useApp();
 
@@ -85,19 +86,30 @@ export const FloatingAIAssistant: React.FC = () => {
     }
   }, [chatOpen, messages.length, sending]);
 
-  const contextSummaryLabel = useMemo(() => {
-    if (activeRoute === 'Calendar') {
-      return `Calendar • ${formatDateShort(calendarSelectedDate)}`;
+  // Refresh the greeting at minute boundaries so it follows the user's local time.
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+
+  useEffect(() => {
+    const refreshGreeting = () => setCurrentHour(new Date().getHours());
+    const interval = setInterval(refreshGreeting, 60_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const greeting = useMemo(() => {
+    const firstName = settings.userName.trim().split(/\s+/)[0];
+    const name = firstName ? `, ${firstName}` : '';
+
+    if (currentHour >= 5 && currentHour < 12) {
+      return `Good morning${name}! Ready to make today amazing?`;
     }
-    if (activeRoute === 'AIPlanner') {
-      return `AI Planner • ${formatDateShort(plannerSelectedDate)}`;
+    if (currentHour >= 12 && currentHour < 17) {
+      return `Good afternoon${name}! Let's keep the momentum going.`;
     }
-    if (activeRoute === 'Tasks') {
-      const pending = tasks.filter((t) => t.status !== 'Completed').length;
-      return `Tasks • ${pending} active`;
+    if (currentHour >= 17 && currentHour < 21) {
+      return `Good evening${name}! Let's finish strong.`;
     }
-    return 'Home • Today';
-  }, [activeRoute, calendarSelectedDate, plannerSelectedDate, tasks]);
+    return `Working late${name}? Let's plan smart.`;
+  }, [currentHour, settings.userName]);
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
@@ -345,9 +357,9 @@ export const FloatingAIAssistant: React.FC = () => {
                   </Text>
                   <Text
                     style={[styles.headerSub, { color: colors.textMuted }]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
-                    {contextSummaryLabel}
+                    {greeting}
                   </Text>
                 </View>
               </View>
