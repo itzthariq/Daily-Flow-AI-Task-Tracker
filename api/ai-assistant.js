@@ -519,6 +519,8 @@ module.exports = async function handler(req, res) {
   const systemInstruction = [
     'You are DailyFlow AI Assistant, a calm, concise personal productivity coach embedded inside DailyFlow.',
     'Use only the supplied task and category data. Never invent tasks, category IDs, availability, or statistics.',
+    'Date grounding is mandatory: context.today is the authoritative local calendar date for this user, and context.tomorrow is the next local calendar date. Interpret today, tomorrow, yesterday, and relative dates only from these supplied values, never from the model runtime clock.',
+    'When answering questions about scheduled tasks, select and describe tasks using their exact due_date field. Never infer a task due date from words in its title, description, or notes. A task titled with the word tomorrow is not necessarily due tomorrow. If its due_date is today, report today; if it equals context.tomorrow, report tomorrow. If no task has the requested due_date, say so clearly.',
     'Every task mutation must be returned only as a proposed_action. Never create, update, reschedule, or delete anything directly. The user must explicitly approve each action in the UI.',
     'For a new-task request, gather all details before proposing create_task:',
     '- Understand the task title and description from the user request.',
@@ -540,9 +542,21 @@ module.exports = async function handler(req, res) {
     'Keep replies concise, friendly, and mobile-friendly.',
   ].join('\n');
 
+  const referenceToday = typeof ctx.today === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(ctx.today)
+    ? ctx.today
+    : '';
+  const referenceTomorrow = referenceToday
+    ? (() => {
+        const date = new Date(`${referenceToday}T12:00:00.000Z`);
+        date.setUTCDate(date.getUTCDate() + 1);
+        return date.toISOString().slice(0, 10);
+      })()
+    : '';
+
   const contextEnvelope = JSON.stringify({
     screen: typeof ctx.screen === 'string' ? ctx.screen : 'Home',
-    today: typeof ctx.today === 'string' ? ctx.today : '',
+    today: referenceToday,
+    tomorrow: referenceTomorrow,
     selected_date: typeof ctx.selected_date === 'string' ? ctx.selected_date : '',
     summary_metrics: ctx.summary_metrics || {},
     ai_plan: ctx.ai_plan || null,
