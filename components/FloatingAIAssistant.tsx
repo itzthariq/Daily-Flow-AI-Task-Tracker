@@ -272,13 +272,6 @@ export const FloatingAIAssistant: React.FC = () => {
     showToast('Suggestion dismissed', 'info');
   };
 
-  const handleNewChat = () => {
-    if (inFlightRef.current) return;
-    setMessages([]);
-    setLastFailedPrompt(null);
-    setInputText('');
-  };
-
   if (!isVisible && !chatOpen) return null;
 
   return (
@@ -850,18 +843,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  newChatBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-  },
-  newChatText: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   closeBtn: {
     width: 30,
