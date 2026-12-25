@@ -154,7 +154,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     if (
       act.action_type === 'update_task_title' &&
       act.due_time != null &&
-      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
+        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
     ) continue;
     if (
       act.action_type === 'update_task_title' &&
@@ -177,7 +177,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     if (
       act.action_type === 'reschedule_due_date' &&
       act.due_time != null &&
-      (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))
+        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
     ) {
       continue;
     }
@@ -187,7 +187,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
         typeof act.category_id !== 'string' || !validCategoryIds.has(act.category_id) ||
         !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority) ||
         !isValidISODate(act.due_date) ||
-        typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time) ||
+        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
         (act.estimated_minutes != null && (!Number.isInteger(act.estimated_minutes) || act.estimated_minutes < 1 || act.estimated_minutes > 480)) ||
         (act.description != null && typeof act.description !== 'string')
       ) {
