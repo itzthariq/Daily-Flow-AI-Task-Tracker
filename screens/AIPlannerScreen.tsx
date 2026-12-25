@@ -1432,14 +1432,18 @@ export const AIPlannerScreen: React.FC = () => {
 
                       {/* Content */}
                       <View style={styles.blockContent}>
-                        <TouchableOpacity
-                          disabled={!linkedTask}
-                          onPress={() => {
-                            if (linkedTask) openTaskDetail(linkedTask.id);
-                          }}
-                          activeOpacity={0.7}
-                        >
-                          <Text
+                        <View style={styles.blockTitleRow}>
+                          {editMode && block.type !== 'prayer' ? (
+                          ) : null}
+                          <TouchableOpacity
+                            style={styles.blockTitleTouchable}
+                            disabled={!linkedTask}
+                            onPress={() => {
+                              if (linkedTask) openTaskDetail(linkedTask.id);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text
                             style={[
                               styles.blockTitle,
                               {
@@ -1452,9 +1456,10 @@ export const AIPlannerScreen: React.FC = () => {
                               },
                             ]}
                           >
-                            {block.title}
-                          </Text>
-                        </TouchableOpacity>
+                              {block.title}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
 
                         <View style={styles.blockMetaRow}>
                           <View
@@ -2509,6 +2514,15 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderRadius: 2,
     minHeight: 30,
+  },
+  blockTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  blockTitleTouchable: {
+    flex: 1,
+    minWidth: 0,
   },
   blockContent: {
     flex: 1,
