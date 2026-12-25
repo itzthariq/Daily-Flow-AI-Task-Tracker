@@ -46,7 +46,7 @@ export const LIGHT_COLORS: ThemeColors = {
   surface: '#FFFFFF',
   glassSurface: '#FFFFFF',
   glassSurfaceStrong: '#FFFFFF',
-  glassNav: '#FFFFFF',
+  glassNav: 'rgba(255, 255, 255, 0.88)',
   glassBorder: '#E8E9ED',
   solidSurface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
