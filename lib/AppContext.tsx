@@ -650,6 +650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         await persistTasks(nextList);
+        tasksRef.current = nextList;
         setTasks(nextList);
       } catch (err) {
         showToast('Could not save status update', 'error');
