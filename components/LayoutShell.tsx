@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Modal,
   Pressable,
   StyleSheet,
@@ -27,13 +28,13 @@ interface NavItem {
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { route: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { route: 'Tasks', label: 'Tasks', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle' },
+  { route: 'Tasks', label: 'Tasks', icon: 'list-outline', activeIcon: 'list' },
   { route: 'AIPlanner', label: 'AI Planner', shortLabel: 'AI Plan', icon: 'sparkles-outline', activeIcon: 'sparkles' },
 ];
 
 const SECONDARY_NAV_ITEMS: NavItem[] = [
   { route: 'Calendar', label: 'Calendar', icon: 'calendar-outline', activeIcon: 'calendar' },
-  { route: 'Progress', label: 'Progress', icon: 'bar-chart-outline', activeIcon: 'bar-chart' },
+  { route: 'Progress', label: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
   { route: 'Settings', label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
 ];
 
@@ -88,15 +89,12 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
           >
             <View style={styles.sidebarInner}>
               <View style={styles.brandRow}>
-                <View
-                  style={[styles.logoMark, { backgroundColor: colors.primary }]}
-                >
-                  <Ionicons
-                    name="checkmark-done"
-                    size={16}
-                    color={colors.white}
-                  />
-                </View>
+                <Image
+                  source={require('../assets/icon.png')}
+                  style={styles.logoMark}
+                  resizeMode="cover"
+                  accessibilityLabel="DailyFlow app logo"
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.brandTitle, { color: colors.text }]}>
                     {APP_INFO.name}
@@ -114,11 +112,10 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 style={[styles.quickAddBtn, { backgroundColor: colors.primary }]}
                 onPress={() => openTaskForm()}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Create task"
               >
-                <Ionicons name="add" size={18} color={colors.white} />
-                <Text style={[styles.quickAddText, { color: colors.white }]}>
-                  New Task
-                </Text>
+                <Ionicons name="add" size={22} color={colors.onPrimary} />
               </TouchableOpacity>
 
               <View style={styles.navList}>
@@ -253,16 +250,13 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   onPress={() => openTaskForm()}
                   activeOpacity={0.85}
                 >
-                  <Ionicons name="add" size={17} color={colors.white} />
-                  <Text style={[styles.topAddText, { color: colors.white }]}>
-                    New Task
-                  </Text>
+                  <Ionicons name="add" size={22} color={colors.onPrimary} />
                 </TouchableOpacity>
               </View>
             </View>
             <View style={styles.contentArea}>
               {children}
-              <FloatingAIAssistant />
+              {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
             </View>
           </View>
         </View>
@@ -279,7 +273,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             <View
               style={[styles.mobileLogo, { backgroundColor: colors.primary }]}
             >
-              <Ionicons name="checkmark-done" size={14} color={colors.white} />
+              <Ionicons name={activeNav.icon as any} size={16} color={colors.onPrimary} />
             </View>
             <Text
               style={[styles.mobileTitle, { color: colors.text }]}
@@ -297,20 +291,17 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             onPress={() => openTaskForm()}
             activeOpacity={0.85}
           >
-            <Ionicons name="add" size={17} color={colors.white} />
-            <Text style={[styles.mobileAddText, { color: colors.white }]}>
-              New Task
-            </Text>
+            <Ionicons name="add" size={23} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.contentArea}>
           {children}
-          <FloatingAIAssistant />
+          {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
         </View>
 
         <View style={[styles.floatingNavWrap, { paddingBottom: Math.max(8, insets.bottom + 4) }]} pointerEvents="box-none">
-          <View style={[styles.floatingBar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <View style={[styles.floatingBar, { backgroundColor: colors.glassNav, borderColor: colors.glassBorder }]}>
             {PRIMARY_NAV_ITEMS.map((item) => {
               const isActive = activeRoute === item.route;
               const badge = item.route === 'Tasks' ? overdueCount : item.route === 'Home' ? todayPendingCount : 0;
@@ -401,14 +392,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   quickAddBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   quickAddText: {
     fontSize: 13.5,
@@ -525,13 +513,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   topAddBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 11,
+    justifyContent: 'center',
   },
   topAddText: {
     fontSize: 13.5,
@@ -556,9 +542,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   mobileLogo: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -568,13 +554,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   mobileAddBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 13,
-    paddingVertical: 7.5,
-    borderRadius: RADIUS.pill,
+    justifyContent: 'center',
   },
   mobileAddText: {
     fontSize: 13,

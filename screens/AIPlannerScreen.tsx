@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -56,6 +57,8 @@ const INSTRUCTION_PRESETS = [
 const BREAK_PRESETS = [10, 15, 20, 30];
 
 export const AIPlannerScreen: React.FC = () => {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 420;
   const {
     tasks,
     categories,
@@ -463,14 +466,14 @@ export const AIPlannerScreen: React.FC = () => {
           },
         ]}
       >
-        <View style={styles.dateHeader}>
+        <View style={[styles.dateHeader, isCompact && styles.dateHeaderCompact]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.dateTitle, { color: colors.text }]}>
-              {formatDateLong(selectedDate)}
+              {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : formatDateLong(selectedDate)}
             </Text>
             <View style={styles.statusMetaRow}>
               <Text style={[styles.dateSub, { color: colors.textMuted }]}>
-                {formatDateShort(selectedDate)} • {activePendingCount} active
+                {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : formatDateShort(selectedDate)} • {activePendingCount} active
                 task{activePendingCount === 1 ? '' : 's'}
               </Text>
               {activePlan ? (
@@ -503,7 +506,7 @@ export const AIPlannerScreen: React.FC = () => {
             </View>
           </View>
 
-          <View style={styles.dateNav}>
+          <View style={[styles.dateNav, isCompact && styles.dateNavCompact]}>
             <TouchableOpacity
               style={[
                 styles.iconNavBtn,
@@ -699,8 +702,8 @@ export const AIPlannerScreen: React.FC = () => {
                   }
                   setRoutineStep(2);
                 }}>
-                  <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue to timings</Text>
-                  <Ionicons name="arrow-forward" size={17} color={colors.white} />
+                  <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Continue to timings</Text>
+                  <Ionicons name="arrow-forward" size={17} color={colors.onPrimary} />
                 </TouchableOpacity>
               </>
             ) : (
@@ -857,7 +860,7 @@ export const AIPlannerScreen: React.FC = () => {
                     setRoutineStep(1);
                     showToast('Your daily routine has been saved.');
                   }}>
-                    <Text style={[styles.approveBtnText, { color: colors.white }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
+                    <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>{plannerPreferences.onboardingCompleted ? 'Save routine changes' : 'Save routine & continue'}</Text>
                   </TouchableOpacity>
                 </View>
               </>
@@ -1036,7 +1039,7 @@ export const AIPlannerScreen: React.FC = () => {
               onPress={handleGenerate}
               disabled={isGenerating}
             >
-              <Text style={[styles.retryText, { color: colors.white }]}>
+              <Text style={[styles.retryText, { color: colors.onPrimary }]}>
                 Retry
               </Text>
             </TouchableOpacity>
@@ -1061,13 +1064,13 @@ export const AIPlannerScreen: React.FC = () => {
             <View style={styles.generateBtnContent}>
               {isGenerating ? (
                 <>
-                  <ActivityIndicator size="small" color={colors.white} />
-                  <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                  <Text style={[styles.generateBtnText, { color: colors.onPrimary }]}>Generating…</Text>
                 </>
               ) : (
                 <>
-                  <Ionicons name="sparkles" size={17} color={colors.white} />
-                  <Text style={[styles.generateBtnText, { color: colors.white }]}>
+                  <Ionicons name="sparkles" size={17} color={colors.onPrimary} />
+                  <Text style={[styles.generateBtnText, { color: colors.onPrimary }]}>
                     {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
                   </Text>
                 </>
@@ -1773,7 +1776,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmMoveTime}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Move
                 </Text>
               </TouchableOpacity>
@@ -1868,7 +1871,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmDurationModal}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Apply
                 </Text>
               </TouchableOpacity>
@@ -1971,7 +1974,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmAddBreak}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Add Break
                 </Text>
               </TouchableOpacity>
@@ -2021,7 +2024,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={applyRoutineTimePicker}>
-                <Text style={[styles.approveBtnText, { color: colors.white }]}>Use this time</Text>
+                <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Use this time</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2055,7 +2058,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, styles.regenerateActionButton, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
-                <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
+                <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Continue</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2072,7 +2075,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 120,
     gap: 12,
   },
   card: {
@@ -2087,10 +2090,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  dateHeaderCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   dateTitle: {
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   statusMetaRow: {
     flexDirection: 'row',
@@ -2116,6 +2126,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  dateNavCompact: {
+    width: 'auto',
+    flexShrink: 0,
+    justifyContent: 'flex-end',
+    gap: 4,
   },
   iconNavBtn: {
     width: 30,

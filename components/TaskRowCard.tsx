@@ -21,6 +21,7 @@ interface TaskRowCardProps {
   embedded?: boolean;
   showDivider?: boolean;
   extraAction?: React.ReactNode;
+  showActions?: boolean;
 }
 
 const STATUS_CYCLE: Record<TaskStatus, TaskStatus> = {
@@ -35,6 +36,7 @@ export const TaskRowCard: React.FC<TaskRowCardProps> = ({
   embedded = false,
   showDivider = false,
   extraAction,
+  showActions = true,
 }) => {
   const {
     colors,
@@ -191,39 +193,37 @@ export const TaskRowCard: React.FC<TaskRowCardProps> = ({
           </View>
         </TouchableOpacity>
 
-        <View style={styles.actions}>
-          {extraAction}
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => openTaskForm({ task })}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Ionicons
-              name="create-outline"
-              size={16}
-              color={colors.textMuted}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() =>
-              showConfirm({
-                title: 'Delete Task',
-                message: `Delete "${task.title}"?`,
-                confirmText: 'Delete',
-                destructive: true,
-                onConfirm: () => deleteTask(task.id),
-              })
-            }
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={16}
-              color={colors.textMuted}
-            />
-          </TouchableOpacity>
-        </View>
+        {showActions ? (
+          <View style={styles.actions}>
+            {extraAction}
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => openTaskForm({ task })}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${task.title}`}
+            >
+              <Ionicons name="create-outline" size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() =>
+                showConfirm({
+                  title: 'Delete Task',
+                  message: `Delete "${task.title}"?`,
+                  confirmText: 'Delete',
+                  destructive: true,
+                  onConfirm: () => deleteTask(task.id),
+                })
+              }
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${task.title}`}
+            >
+              <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
     </View>
   );

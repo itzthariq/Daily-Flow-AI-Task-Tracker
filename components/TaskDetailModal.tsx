@@ -394,7 +394,7 @@ export const TaskDetailModal: React.FC = () => {
                     onPress={handleSaveNotes}
                   >
                     <Text
-                      style={[styles.saveNotesText, { color: colors.white }]}
+                      style={[styles.saveNotesText, { color: colors.onPrimary }]}
                     >
                       Save
                     </Text>
