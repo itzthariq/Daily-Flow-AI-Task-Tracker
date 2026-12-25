@@ -94,7 +94,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   <Ionicons
                     name="checkmark-done"
                     size={16}
-                    color={colors.white}
+                    color={colors.onPrimary}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -280,7 +280,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             <View
               style={[styles.mobileLogo, { backgroundColor: colors.primary }]}
             >
-              <Ionicons name="checkmark-done" size={14} color={colors.white} />
+              <Ionicons name="checkmark-done" size={14} color={colors.onPrimary} />
             </View>
             <Text
               style={[styles.mobileTitle, { color: colors.text }]}
