@@ -115,8 +115,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 onPress={() => openTaskForm()}
                 activeOpacity={0.85}
               >
-                <Ionicons name="add" size={18} color={colors.white} />
-                <Text style={[styles.quickAddText, { color: colors.white }]}>
+                <Ionicons name="add" size={18} color={colors.isDark ? '#20251D' : colors.white} />
+                <Text style={[styles.quickAddText, { color: colors.isDark ? '#20251D' : colors.white }]}>
                   New Task
                 </Text>
               </TouchableOpacity>
@@ -253,8 +253,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   onPress={() => openTaskForm()}
                   activeOpacity={0.85}
                 >
-                  <Ionicons name="add" size={17} color={colors.white} />
-                  <Text style={[styles.topAddText, { color: colors.white }]}>
+                  <Ionicons name="add" size={17} color={colors.isDark ? '#20251D' : colors.white} />
+                  <Text style={[styles.topAddText, { color: colors.isDark ? '#20251D' : colors.white }]}>
                     New Task
                   </Text>
                 </TouchableOpacity>
@@ -274,6 +274,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AmbientBackground>
       <View style={[styles.mobileRoot, { paddingTop: insets.top }]}>
+        {activeRoute !== 'Home' ? (
         <View style={styles.mobileHeader}>
           <View style={styles.mobileBrand}>
             <View
@@ -297,12 +298,13 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             onPress={() => openTaskForm()}
             activeOpacity={0.85}
           >
-            <Ionicons name="add" size={17} color={colors.white} />
-            <Text style={[styles.mobileAddText, { color: colors.white }]}>
+            <Ionicons name="add" size={17} color={colors.isDark ? '#20251D' : colors.white} />
+            <Text style={[styles.mobileAddText, { color: colors.isDark ? '#20251D' : colors.white }]}>
               New Task
             </Text>
           </TouchableOpacity>
         </View>
+        ) : null}
 
         <View style={styles.contentArea}>
           {children}
