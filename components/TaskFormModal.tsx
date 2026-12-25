@@ -1027,7 +1027,7 @@ export const TaskFormModal: React.FC = () => {
                 setDueTime(`${String(hour).padStart(2, '0')}:${timeMinute}`);
                 setShowTimePicker(false);
               }} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.saveBtnText, { color: colors.white }]}>Set time</Text>
+                <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>Set time</Text>
               </TouchableOpacity>
             </View>
           </View>
