@@ -699,8 +699,8 @@ export const AIPlannerScreen: React.FC = () => {
                   }
                   setRoutineStep(2);
                 }}>
-                  <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue to timings</Text>
-                  <Ionicons name="arrow-forward" size={17} color={colors.white} />
+                  <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Continue to timings</Text>
+                  <Ionicons name="arrow-forward" size={17} color={colors.onPrimary} />
                 </TouchableOpacity>
               </>
             ) : (
@@ -1036,7 +1036,7 @@ export const AIPlannerScreen: React.FC = () => {
               onPress={handleGenerate}
               disabled={isGenerating}
             >
-              <Text style={[styles.retryText, { color: colors.white }]}>
+              <Text style={[styles.retryText, { color: colors.onPrimary }]}>
                 Retry
               </Text>
             </TouchableOpacity>
@@ -1061,12 +1061,12 @@ export const AIPlannerScreen: React.FC = () => {
             <View style={styles.generateBtnContent}>
               {isGenerating ? (
                 <>
-                  <ActivityIndicator size="small" color={colors.white} />
-                  <Text style={[styles.generateBtnText, { color: colors.white }]}>Generating…</Text>
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                  <Text style={[styles.generateBtnText, { color: colors.onPrimary }]}>Generating…</Text>
                 </>
               ) : (
                 <>
-                  <Ionicons name="sparkles" size={17} color={colors.white} />
+                  <Ionicons name="sparkles" size={17} color={colors.onPrimary} />
                   <Text style={[styles.generateBtnText, { color: colors.white }]}>
                     {activePlan ? 'Regenerate Plan' : 'Generate My Day'}
                   </Text>
@@ -1773,7 +1773,7 @@ export const AIPlannerScreen: React.FC = () => {
                 style={[styles.modalSave, { backgroundColor: colors.primary }]}
                 onPress={handleConfirmMoveTime}
               >
-                <Text style={{ color: colors.white, fontWeight: '700' }}>
+                <Text style={{ color: colors.onPrimary, fontWeight: '700' }}>
                   Move
                 </Text>
               </TouchableOpacity>
@@ -2021,7 +2021,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, { backgroundColor: colors.primary }]} onPress={applyRoutineTimePicker}>
-                <Text style={[styles.approveBtnText, { color: colors.white }]}>Use this time</Text>
+                <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Use this time</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2055,7 +2055,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalSave, styles.regenerateActionButton, styles.regenerateContinueBtn, { backgroundColor: colors.primary }]} onPress={confirmRegenerate}>
-                <Text style={[styles.approveBtnText, { color: colors.white }]}>Continue</Text>
+                <Text style={[styles.approveBtnText, { color: colors.onPrimary }]}>Continue</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2072,7 +2072,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 120,
     gap: 12,
   },
   card: {
