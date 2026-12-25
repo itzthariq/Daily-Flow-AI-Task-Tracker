@@ -311,7 +311,7 @@ export const SettingsScreen: React.FC = () => {
               style={[styles.savePill, { backgroundColor: colors.primary }]}
               onPress={handleSaveName}
             >
-              <Text style={[styles.savePillText, { color: colors.white }]}>
+              <Text style={[styles.savePillText, { color: colors.onPrimary }]}>
                 Save
               </Text>
             </TouchableOpacity>
@@ -527,9 +527,9 @@ export const SettingsScreen: React.FC = () => {
                       : 'notifications-outline'
                   }
                   size={15}
-                  color={colors.white}
+                  color={permissionInfo.permanentlyDenied ? colors.white : colors.onPrimary}
                 />
-                <Text style={[styles.notifActionBtnText, { color: colors.white }]}>
+                <Text style={[styles.notifActionBtnText, { color: permissionInfo.permanentlyDenied ? colors.white : colors.onPrimary }]}>
                   {permissionInfo.permanentlyDenied
                     ? 'Open Android Settings'
                     : 'Allow Notifications'}
@@ -1111,7 +1111,7 @@ export const SettingsScreen: React.FC = () => {
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                 onPress={saveCategory}
               >
-                <Text style={[styles.saveBtnText, { color: colors.white }]}>
+                <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
                   Save
                 </Text>
               </TouchableOpacity>
@@ -1260,7 +1260,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 28,
+    paddingBottom: 120,
     gap: 16,
     maxWidth: 720,
     width: '100%',
