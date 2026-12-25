@@ -54,6 +54,7 @@ import {
 } from './notifications';
 
 export interface TaskFormInput {
+  id?: string;
   title: string;
   description: string;
   category_id: string | null;
@@ -110,8 +111,8 @@ interface AppContextValue {
   // Task CRUD
   createTask: (input: TaskFormInput) => Promise<Task>;
   updateTask: (id: string, updates: Partial<TaskFormInput>) => Promise<Task | undefined>;
-  deleteTask: (id: string) => Promise<void>;
-  changeTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
+  deleteTask: (id: string) => Promise<boolean>;
+  changeTaskStatus: (id: string, status: TaskStatus) => Promise<Task | undefined>;
   toggleTaskComplete: (id: string) => Promise<void>;
   toggleSubtask: (taskId: string, subtaskId: string) => Promise<void>;
   carryForwardTasks: (taskIds: string[], targetDate: string) => Promise<void>;
@@ -356,8 +357,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const createTask = useCallback(
     async (input: TaskFormInput): Promise<Task> => {
       const now = new Date().toISOString();
+      const stableId = input.id?.trim();
+      if (stableId) {
+        const existing = tasksRef.current.find((task) => task.id === stableId);
+        if (existing) return existing;
+      }
       const baseTask: Task = {
-        id: generateId('task'),
+        id: stableId || generateId('task'),
         title: input.title.trim(),
         description: input.description.trim(),
         category_id: input.category_id || null,
@@ -583,8 +589,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const deleteTask = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
       const target = tasksRef.current.find((t) => t.id === id);
+      if (!target) return false;
       const next = tasksRef.current.filter((t) => t.id !== id);
 
       try {
@@ -606,14 +613,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         ]);
       }
       showToast('Task deleted', 'info');
+      return true;
     },
     [appendActivities, detailTaskId, showToast]
   );
 
   const changeTaskStatus = useCallback(
-    async (id: string, status: TaskStatus) => {
+    async (id: string, status: TaskStatus): Promise<Task | undefined> => {
       const target = tasksRef.current.find((t) => t.id === id);
-      if (!target || target.status === status) return;
+      if (!target) return;
+      if (target.status === status) return target;
 
       const now = new Date().toISOString();
       const log =
@@ -671,6 +680,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       showToast(
         status === 'Completed' ? 'Task completed' : `Status set to ${status}`
       );
+      return nextNotifId
+        ? { ...updatedBase, notification_id: nextNotifId }
+        : updatedBase;
     },
     [appendActivities, showToast]
   );
@@ -1162,6 +1174,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         if (action.action_type === 'create_task') {
           if (!action.payload.title) return false;
           const created = await createTask({
+            id: `assistant_${action.id}`,
             title: action.payload.title,
             description: action.payload.description || '',
             category_id: action.payload.category_id || null,
@@ -1174,7 +1187,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             estimated_minutes: action.payload.estimated_minutes ?? null,
             reminder_at: null,
           });
-          return created.title === action.payload.title &&
+          return created.id === `assistant_${action.id}` &&
+            created.title === action.payload.title &&
             created.category_id === action.payload.category_id &&
             created.priority === action.payload.priority &&
             created.due_date === action.payload.due_date &&
@@ -1189,8 +1203,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         if (action.action_type === 'delete_task') {
-          await deleteTask(target.id);
-          return true;
+          return await deleteTask(target.id);
         }
         if (action.action_type === 'update_task_title' && action.payload.new_title) {
           const expectedTitle = action.payload.new_title.trim();
@@ -1212,8 +1225,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           action.action_type === 'update_priority' &&
           action.payload.priority
         ) {
-          await updateTask(target.id, { priority: action.payload.priority });
-          return true;
+          const updated = await updateTask(target.id, { priority: action.payload.priority });
+          return !!updated && updated.priority === action.payload.priority;
         }
         if (
           action.action_type === 'reschedule_due_date' &&
@@ -1230,17 +1243,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             updated.due_time === expectedTime;
         }
         if (action.action_type === 'update_status' && action.payload.status) {
-          await changeTaskStatus(target.id, action.payload.status);
-          return true;
+          const updated = await changeTaskStatus(target.id, action.payload.status);
+          return !!updated && updated.status === action.payload.status;
         }
         if (
           action.action_type === 'update_duration' &&
           action.payload.estimated_minutes
         ) {
-          await updateTask(target.id, {
+          const updated = await updateTask(target.id, {
             estimated_minutes: action.payload.estimated_minutes,
           });
-          return true;
+          return !!updated && updated.estimated_minutes === action.payload.estimated_minutes;
         }
         if (
           action.action_type === 'add_subtasks' &&
@@ -1252,10 +1265,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             title,
             completed: false,
           }));
-          await updateTask(target.id, {
+          const updated = await updateTask(target.id, {
             subtasks: [...(target.subtasks || []), ...additions],
           });
-          return true;
+          return !!updated && additions.every((addition) => updated.subtasks.some((item) => item.id === addition.id));
         }
         return false;
       } catch {
