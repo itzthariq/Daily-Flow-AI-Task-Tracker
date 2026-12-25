@@ -239,7 +239,7 @@ export const HomeScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Save quick task"
               >
-                <Ionicons name="arrow-up" size={16} color={colors.white} />
+                <Ionicons name="arrow-up" size={16} color={colors.isDark ? GRAPHITE : colors.white} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -457,7 +457,7 @@ export const HomeScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 28 },
+  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 124 },
   contentWide: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 18 },
   page: { width: '100%', gap: 18, alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
