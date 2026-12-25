@@ -178,24 +178,24 @@ export const HomeScreen: React.FC = () => {
         >
           <View style={styles.welcomeTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.welcomeEyebrow}>YOUR DAILY OVERVIEW</Text>
-              <Text style={styles.welcomeTitle}>Make today count.</Text>
-              <Text style={styles.welcomeSub}>
+              <Text style={[styles.welcomeEyebrow, colors.isDark && { color: '#E4EED8' }]}>YOUR DAILY OVERVIEW</Text>
+              <Text style={[styles.welcomeTitle, colors.isDark && { color: '#F4F6EF' }]}>Make today count.</Text>
+              <Text style={[styles.welcomeSub, colors.isDark && { color: '#DCE5D2' }]}>
                 {stats.todayTasks.length === 0
                   ? 'A fresh page. Add your first task and get moving.'
                   : `${stats.pendingToday} tasks left to keep your day on track.`}
               </Text>
             </View>
             <View style={styles.progressRing}>
-              <Text style={styles.progressRingValue}>{stats.completionPct}%</Text>
-              <Text style={styles.progressRingLabel}>DONE</Text>
+              <Text style={[styles.progressRingValue, colors.isDark && { color: '#F4F6EF' }]}>{stats.completionPct}%</Text>
+              <Text style={[styles.progressRingLabel, colors.isDark && { color: '#DCE5D2' }]}>DONE</Text>
             </View>
           </View>
           <View style={styles.welcomeProgressTrack}>
-            <View style={[styles.welcomeProgressFill, { width: `${stats.completionPct}%` }]} />
+            <View style={[styles.welcomeProgressFill, { width: `${stats.completionPct}%`, backgroundColor: colors.isDark ? '#C7F36B' : GRAPHITE }]} />
           </View>
           <View style={styles.welcomeFooter}>
-            <Text style={styles.welcomeFooterText}>
+            <Text style={[styles.welcomeFooterText, colors.isDark && { color: '#E4EED8' }]}>
               {stats.completedToday} of {stats.todayTasks.length} completed
             </Text>
             <TouchableOpacity
