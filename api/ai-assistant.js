@@ -671,3 +671,6 @@ const modelCandidates = Array.from(
     code: lastStatus === 429 ? 'GEMINI_QUOTA' : 'GEMINI_ERROR',
   });
 };
+
+module.exports.validateAndCleanOutput = validateAndCleanOutput;
+module.exports.isValidISODate = isValidISODate;
