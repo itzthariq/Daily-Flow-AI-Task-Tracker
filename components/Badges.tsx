@@ -209,8 +209,8 @@ export const EmptyState: React.FC<{
           onPress={onAction}
           activeOpacity={0.85}
         >
-          <Ionicons name="add" size={16} color={colors.white} />
-          <Text style={[styles.emptyBtnText, { color: colors.white }]}>
+          <Ionicons name="add" size={16} color={colors.onPrimary} />
+          <Text style={[styles.emptyBtnText, { color: colors.onPrimary }]}>
             {actionLabel}
           </Text>
         </TouchableOpacity>
