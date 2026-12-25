@@ -390,6 +390,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       const nextAfterCreate = [baseTask, ...tasksRef.current];
       try {
         await persistTasks(nextAfterCreate);
+        // Keep the authoritative ref in sync immediately so a repeated approval
+        // cannot race the next React render and create the same task twice.
+        tasksRef.current = nextAfterCreate;
         setTasks(nextAfterCreate);
       } catch (err) {
         showToast('Could not save task to storage', 'error');
