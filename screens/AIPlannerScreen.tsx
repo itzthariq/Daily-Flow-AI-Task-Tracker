@@ -469,11 +469,11 @@ export const AIPlannerScreen: React.FC = () => {
         <View style={[styles.dateHeader, isCompact && styles.dateHeaderCompact]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.dateTitle, { color: colors.text }]}>
-              {formatDateLong(selectedDate)}
+              {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : formatDateLong(selectedDate)}
             </Text>
             <View style={styles.statusMetaRow}>
               <Text style={[styles.dateSub, { color: colors.textMuted }]}>
-                {formatDateShort(selectedDate)} • {activePendingCount} active
+                {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : formatDateShort(selectedDate)} • {activePendingCount} active
                 task{activePendingCount === 1 ? '' : 's'}
               </Text>
               {activePlan ? (
@@ -2091,14 +2091,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dateHeaderCompact: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   dateTitle: {
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   statusMetaRow: {
     flexDirection: 'row',
@@ -2126,8 +2128,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dateNavCompact: {
-    width: '100%',
-    justifyContent: 'space-between',
+    width: 'auto',
+    flexShrink: 0,
+    justifyContent: 'flex-end',
+    gap: 4,
   },
   iconNavBtn: {
     width: 30,

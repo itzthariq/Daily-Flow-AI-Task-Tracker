@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -58,7 +57,6 @@ export const HomeScreen: React.FC = () => {
     createTask,
     carryForwardTasks,
     openTaskDetail,
-    openTaskForm,
     setActiveRoute,
   } = useApp();
 
@@ -140,22 +138,6 @@ export const HomeScreen: React.FC = () => {
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.page, isWide && { maxWidth: 1120, width: '100%' }]}>
-        <View style={styles.header}>
-          <View style={styles.brand}>
-            <Image source={require('../assets/icon.png')} style={styles.logo} resizeMode="cover" />
-            <Text style={[styles.brandName, { color: colors.text }]}>DailyFlow</Text>
-          </View>
-          <TouchableOpacity
-            style={[styles.headerAdd, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
-            onPress={() => openTaskForm({ prefillDate: selectedDate })}
-            accessibilityRole="button"
-            accessibilityLabel="Create a new task"
-            activeOpacity={0.78}
-          >
-            <Ionicons name="add" size={22} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-
         <View style={styles.greetingBlock}>
           <Text
             style={[styles.greetingTitle, { color: colors.text, fontSize: greetingFontSize, lineHeight: Math.round(greetingFontSize * 1.18) }]}
@@ -375,7 +357,7 @@ export const HomeScreen: React.FC = () => {
           )}
         </View>
 
-        <View style={isWide ? styles.twoColumns : undefined}>
+        <View style={isWide ? styles.twoColumns : styles.mobileCardStack}>
           <View style={[styles.feedCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }, isWide && styles.halfColumn]}>
             <View style={styles.feedHeader}>
               <View style={{ flex: 1 }}>
@@ -460,11 +442,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 124 },
   contentWide: { alignItems: 'center', paddingHorizontal: 28, paddingTop: 18 },
   page: { width: '100%', gap: 18, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: { width: 36, height: 36, borderRadius: 11 },
-  brandName: { fontSize: 20, fontWeight: '800', letterSpacing: -0.65 },
-  headerAdd: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   greetingBlock: { gap: 5, paddingTop: 2 },
   greetingTitle: { fontWeight: '800', letterSpacing: -0.9, flexShrink: 1 },
   dateSubline: { fontSize: 12.5, fontWeight: '500' },
@@ -517,6 +494,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 0.9 },
   taskList: { gap: 2 },
   twoColumns: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  mobileCardStack: { gap: 14 },
   halfColumn: { flex: 1, minWidth: 0 },
   compactTask: { minHeight: 53, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingVertical: 8 },
   priorityMark: { width: 8, height: 8, borderRadius: 4 },

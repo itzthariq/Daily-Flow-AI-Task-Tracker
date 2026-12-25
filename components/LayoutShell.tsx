@@ -28,13 +28,13 @@ interface NavItem {
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { route: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
-  { route: 'Tasks', label: 'Tasks', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle' },
+  { route: 'Tasks', label: 'Tasks', icon: 'list-outline', activeIcon: 'list' },
   { route: 'AIPlanner', label: 'AI Planner', shortLabel: 'AI Plan', icon: 'sparkles-outline', activeIcon: 'sparkles' },
 ];
 
 const SECONDARY_NAV_ITEMS: NavItem[] = [
   { route: 'Calendar', label: 'Calendar', icon: 'calendar-outline', activeIcon: 'calendar' },
-  { route: 'Progress', label: 'Progress', icon: 'bar-chart-outline', activeIcon: 'bar-chart' },
+  { route: 'Progress', label: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
   { route: 'Settings', label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
 ];
 
@@ -112,11 +112,10 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 style={[styles.quickAddBtn, { backgroundColor: colors.primary }]}
                 onPress={() => openTaskForm()}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Create task"
               >
-                <Ionicons name="add" size={18} color={colors.onPrimary} />
-                <Text style={[styles.quickAddText, { color: colors.onPrimary }]}>
-                  New Task
-                </Text>
+                <Ionicons name="add" size={22} color={colors.onPrimary} />
               </TouchableOpacity>
 
               <View style={styles.navList}>
@@ -269,7 +268,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
   return (
     <AmbientBackground>
       <View style={[styles.mobileRoot, { paddingTop: insets.top }]}>
-        {activeRoute !== 'Home' ? (
         <View style={styles.mobileHeader}>
           <View style={styles.mobileBrand}>
             <View
@@ -296,7 +294,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             <Ionicons name="add" size={23} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
-        ) : null}
 
         <View style={styles.contentArea}>
           {children}
@@ -395,14 +392,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   quickAddBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   quickAddText: {
     fontSize: 13.5,
