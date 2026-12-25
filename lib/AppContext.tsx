@@ -180,6 +180,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activities, setActivities] = useState<TaskActivity[]>([]);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [aiPlans, setAiPlans] = useState<DailyAIPlan[]>([]);
+  const aiPlansRef = useRef<DailyAIPlan[]>([]);
+  const aiPlanMutationQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [plannerPreferences, setPlannerPreferences] =
     useState<PlannerPreferences>(DEFAULT_PLANNER_PREFERENCES);
   const [permissionInfo, setPermissionInfo] =
@@ -271,6 +273,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setCategories(db.categories);
       setActivities(db.activities);
       setSettings(effectiveSettings);
+      aiPlansRef.current = loadedPlans;
       setAiPlans(loadedPlans);
       setPlannerPreferences(loadedPrefs);
       setPermissionInfo(reconciled.permissionInfo);
@@ -958,6 +961,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const clearAllData = useCallback(async () => {
     await cancelAllTaskReminders();
+    await aiPlanMutationQueueRef.current;
     const now = new Date().toISOString();
     const freshCategories: Category[] = DEFAULT_CATEGORIES.map((c) => ({
       ...c,
@@ -966,6 +970,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setTasks([]);
     setActivities([]);
     setCategories(freshCategories);
+    aiPlansRef.current = [];
     setAiPlans([]);
     setDetailTaskId(null);
     await Promise.all([
@@ -1099,18 +1104,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const saveAIPlan = useCallback(async (plan: DailyAIPlan) => {
-    const stamped: DailyAIPlan = {
-      ...plan,
-      updated_at: new Date().toISOString(),
-    };
-    setAiPlans((prev) => {
-      const filtered = prev.filter((p) => p.date !== stamped.date);
+    const operation = aiPlanMutationQueueRef.current.then(async () => {
+      const stamped: DailyAIPlan = {
+        ...plan,
+        updated_at: new Date().toISOString(),
+      };
+      const filtered = aiPlansRef.current.filter((p) => p.date !== stamped.date);
       const next = [stamped, ...filtered].sort((a, b) =>
         b.date.localeCompare(a.date)
       );
-      persistAIPlans(next);
-      return next;
+      await persistAIPlans(next);
+      aiPlansRef.current = next;
+      setAiPlans(next);
     });
+    aiPlanMutationQueueRef.current = operation.catch(() => undefined);
+    await operation;
   }, []);
 
   const approveAIPlan = useCallback(
@@ -1130,11 +1138,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const deleteAIPlan = useCallback(
     async (date: string) => {
-      setAiPlans((prev) => {
-        const next = prev.filter((p) => p.date !== date);
-        persistAIPlans(next);
-        return next;
+      const operation = aiPlanMutationQueueRef.current.then(async () => {
+        const next = aiPlansRef.current.filter((p) => p.date !== date);
+        await persistAIPlans(next);
+        aiPlansRef.current = next;
+        setAiPlans(next);
       });
+      aiPlanMutationQueueRef.current = operation.catch(() => undefined);
+      await operation;
       showToast('Plan removed', 'info');
     },
     [showToast]
