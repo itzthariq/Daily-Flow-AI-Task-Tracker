@@ -247,11 +247,29 @@ export const FloatingAIAssistant: React.FC = () => {
       }
 
       updateActionDecision(messageId, action.id, 'approved');
-      const confirmation = action.action_type === 'update_task_title'
-        ? `Updated successfully: ${action.payload.new_title}.${action.payload.due_time ? ` Due time: ${action.payload.due_time}.` : ''}${action.payload.priority ? ` Priority: ${action.payload.priority}.` : ''}`
-        : action.action_type === 'reschedule_due_date'
-          ? `Updated successfully: ${action.task_title} is now scheduled for ${action.payload.due_date}${action.payload.due_time ? ` at ${action.payload.due_time}` : ''}.`
-          : `Updated successfully: ${action.task_title} — ${action.field_label}.`;
+      const confirmation = (() => {
+        const payload = action.payload;
+        switch (action.action_type) {
+          case 'create_task':
+            return `Created task: ${payload.title || action.task_title}.`;
+          case 'update_task_title':
+            return `Updated task title to “${payload.new_title}”.`;
+          case 'update_priority':
+            return `Updated priority for “${action.task_title}” to ${payload.priority}.`;
+          case 'reschedule_due_date':
+            return `Rescheduled “${action.task_title}” to ${payload.due_date || 'the selected date'}${payload.due_time ? ` at ${payload.due_time}` : ''}.`;
+          case 'update_status':
+            return `Changed “${action.task_title}” status to ${payload.status}.`;
+          case 'update_duration':
+            return `Updated the estimated duration for “${action.task_title}” to ${payload.estimated_minutes} minutes.`;
+          case 'add_subtasks':
+            return `Added ${payload.subtasks?.length || 0} subtask(s) to “${action.task_title}”.`;
+          case 'delete_task':
+            return `Deleted task: “${action.task_title}”.`;
+          default:
+            return `Applied the approved change to “${action.task_title}”.`;
+        }
+      })();
       setMessages((prev) => [
         ...prev,
         {
