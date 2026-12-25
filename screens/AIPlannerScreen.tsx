@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -56,6 +57,8 @@ const INSTRUCTION_PRESETS = [
 const BREAK_PRESETS = [10, 15, 20, 30];
 
 export const AIPlannerScreen: React.FC = () => {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 420;
   const {
     tasks,
     categories,
@@ -463,7 +466,7 @@ export const AIPlannerScreen: React.FC = () => {
           },
         ]}
       >
-        <View style={styles.dateHeader}>
+        <View style={[styles.dateHeader, isCompact && styles.dateHeaderCompact]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.dateTitle, { color: colors.text }]}>
               {formatDateLong(selectedDate)}
@@ -503,7 +506,7 @@ export const AIPlannerScreen: React.FC = () => {
             </View>
           </View>
 
-          <View style={styles.dateNav}>
+          <View style={[styles.dateNav, isCompact && styles.dateNavCompact]}>
             <TouchableOpacity
               style={[
                 styles.iconNavBtn,
@@ -2087,6 +2090,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  dateHeaderCompact: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 12,
+  },
   dateTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -2116,6 +2124,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  dateNavCompact: {
+    width: '100%',
+    justifyContent: 'space-between',
   },
   iconNavBtn: {
     width: 30,
