@@ -165,8 +165,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     }
     if (
       act.action_type === 'reschedule_due_date' &&
-      (typeof act.due_date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date))
+      !isValidISODate(act.due_date)
     ) {
       continue;
     }
