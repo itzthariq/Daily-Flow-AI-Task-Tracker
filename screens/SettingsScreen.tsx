@@ -275,8 +275,8 @@ export const SettingsScreen: React.FC = () => {
     >
       {/* 1. PROFILE */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          PROFILE
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
+          Account
         </Text>
         <View
           style={[
@@ -322,7 +322,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 2. APPEARANCE */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          APPEARANCE
+          Appearance
         </Text>
         <View
           style={[
@@ -377,7 +377,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 3. NOTIFICATIONS */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          NOTIFICATIONS
+          Notifications
         </Text>
         <View
           style={[
@@ -390,13 +390,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="notifications-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -551,12 +551,12 @@ export const SettingsScreen: React.FC = () => {
             onPress={triggerTestNotification}
           >
             <View
-              style={[styles.rowIcon, { backgroundColor: colors.blueLight }]}
+              style={[styles.rowIcon, { backgroundColor: '#526B36' },]}
             >
               <Ionicons
                 name="paper-plane-outline"
                 size={16}
-                color={colors.blue}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -579,7 +579,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 4. CATEGORIES SUMMARY -> DEDICATED MANAGE MODAL */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          CATEGORIES
+          Task Categories
         </Text>
         <TouchableOpacity
           style={[
@@ -594,13 +594,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="pricetags-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -630,7 +630,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 5. BACKUP & RESTORE */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          BACKUP & RESTORE
+          Data & Backup
         </Text>
         <View
           style={[
@@ -643,13 +643,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="download-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -678,12 +678,12 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             <View
-              style={[styles.rowIcon, { backgroundColor: colors.blueLight }]}
+              style={[styles.rowIcon, { backgroundColor: '#526B36' },]}
             >
               <Ionicons
                 name="code-slash-outline"
                 size={17}
-                color={colors.blue}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -708,13 +708,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.successLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="cloud-upload-outline"
                 size={17}
-                color={colors.success}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -741,7 +741,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 6. DATA MANAGEMENT */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          DATA MANAGEMENT
+          Maintenance
         </Text>
         <View
           style={[
@@ -766,13 +766,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.warningLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="checkmark-done-outline"
                 size={17}
-                color={colors.warning}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -818,7 +818,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 7. ABOUT */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          ABOUT
+          App
         </Text>
         <View
           style={[
