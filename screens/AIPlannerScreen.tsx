@@ -1434,6 +1434,13 @@ export const AIPlannerScreen: React.FC = () => {
                       <View style={styles.blockContent}>
                         <View style={styles.blockTitleRow}>
                           {editMode && block.type !== 'prayer' ? (
+                            <DraggableScheduleHandle
+                              blockId={block.id}
+                              color={colors.textMuted}
+                              onDragStart={handleDragStart}
+                              onDragMove={handleDragMove}
+                              onDragEnd={handleDragEnd}
+                            />
                           ) : null}
                           <TouchableOpacity
                             style={styles.blockTitleTouchable}
