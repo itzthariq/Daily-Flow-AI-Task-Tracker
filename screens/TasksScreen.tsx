@@ -221,7 +221,7 @@ export const TasksScreen: React.FC = () => {
               <View
                 style={[styles.filterBadge, { backgroundColor: colors.primary }]}
               >
-                <Text style={[styles.filterBadgeText, { color: colors.white }]}>
+                <Text style={[styles.filterBadgeText, { color: colors.onPrimary }]}>
                   {activeFilterCount}
                 </Text>
               </View>
@@ -778,7 +778,7 @@ export const TasksScreen: React.FC = () => {
                 style={[styles.doneBtn, { backgroundColor: colors.primary }]}
                 onPress={() => setFilterSheetOpen(false)}
               >
-                <Text style={[styles.doneBtnText, { color: colors.white }]}>
+                <Text style={[styles.doneBtnText, { color: colors.onPrimary }]}>
                   Show {filteredTasks.length} Task
                   {filteredTasks.length === 1 ? '' : 's'}
                 </Text>
@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 120,
   },
   emptyWrap: {
     borderRadius: RADIUS.lg,
