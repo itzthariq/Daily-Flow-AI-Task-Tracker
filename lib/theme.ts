@@ -19,6 +19,7 @@ export interface ThemeColors {
   primaryHover: string;
   primaryLight: string;
   primaryBorder: string;
+  onPrimary: string;
   blue: string;
   blueLight: string;
   success: string;
@@ -57,6 +58,7 @@ export const LIGHT_COLORS: ThemeColors = {
   primaryHover: '#42572C',
   primaryLight: 'rgba(165, 217, 74, 0.18)',
   primaryBorder: 'rgba(82, 107, 54, 0.28)',
+  onPrimary: '#FFFFFF',
   blue: '#3B82F6',
   blueLight: 'rgba(59, 130, 246, 0.11)',
   success: '#10B981',
@@ -95,6 +97,7 @@ export const DARK_COLORS: ThemeColors = {
   primaryHover: '#B5E65C',
   primaryLight: 'rgba(199, 243, 107, 0.16)',
   primaryBorder: 'rgba(199, 243, 107, 0.34)',
+  onPrimary: '#20251D',
   blue: '#60A5FA',
   blueLight: 'rgba(96, 165, 250, 0.16)',
   success: '#34D399',
