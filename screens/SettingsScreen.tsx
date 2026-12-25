@@ -275,8 +275,8 @@ export const SettingsScreen: React.FC = () => {
     >
       {/* 1. PROFILE */}
       <View style={styles.group}>
-        <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          PROFILE
+        <Text style={[styles.groupTitle, { color: colors.text }]}>
+          Account
         </Text>
         <View
           style={[
@@ -311,7 +311,7 @@ export const SettingsScreen: React.FC = () => {
               style={[styles.savePill, { backgroundColor: colors.primary }]}
               onPress={handleSaveName}
             >
-              <Text style={[styles.savePillText, { color: colors.white }]}>
+              <Text style={[styles.savePillText, { color: colors.onPrimary }]}>
                 Save
               </Text>
             </TouchableOpacity>
@@ -322,7 +322,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 2. APPEARANCE */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          APPEARANCE
+          Appearance
         </Text>
         <View
           style={[
@@ -377,7 +377,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 3. NOTIFICATIONS */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          NOTIFICATIONS
+          Notifications
         </Text>
         <View
           style={[
@@ -390,13 +390,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="notifications-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -527,9 +527,9 @@ export const SettingsScreen: React.FC = () => {
                       : 'notifications-outline'
                   }
                   size={15}
-                  color={colors.white}
+                  color={permissionInfo.permanentlyDenied ? colors.white : colors.onPrimary}
                 />
-                <Text style={[styles.notifActionBtnText, { color: colors.white }]}>
+                <Text style={[styles.notifActionBtnText, { color: permissionInfo.permanentlyDenied ? colors.white : colors.onPrimary }]}>
                   {permissionInfo.permanentlyDenied
                     ? 'Open Android Settings'
                     : 'Allow Notifications'}
@@ -551,12 +551,12 @@ export const SettingsScreen: React.FC = () => {
             onPress={triggerTestNotification}
           >
             <View
-              style={[styles.rowIcon, { backgroundColor: colors.blueLight }]}
+              style={[styles.rowIcon, { backgroundColor: '#526B36' },]}
             >
               <Ionicons
                 name="paper-plane-outline"
                 size={16}
-                color={colors.blue}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -579,7 +579,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 4. CATEGORIES SUMMARY -> DEDICATED MANAGE MODAL */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          CATEGORIES
+          Task Categories
         </Text>
         <TouchableOpacity
           style={[
@@ -594,13 +594,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="pricetags-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -630,7 +630,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 5. BACKUP & RESTORE */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          BACKUP & RESTORE
+          Data & Backup
         </Text>
         <View
           style={[
@@ -643,13 +643,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.primaryLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="download-outline"
                 size={17}
-                color={colors.primary}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -678,12 +678,12 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             <View
-              style={[styles.rowIcon, { backgroundColor: colors.blueLight }]}
+              style={[styles.rowIcon, { backgroundColor: '#526B36' },]}
             >
               <Ionicons
                 name="code-slash-outline"
                 size={17}
-                color={colors.blue}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -708,13 +708,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.successLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="cloud-upload-outline"
                 size={17}
-                color={colors.success}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -741,7 +741,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 6. DATA MANAGEMENT */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          DATA MANAGEMENT
+          Maintenance
         </Text>
         <View
           style={[
@@ -766,13 +766,13 @@ export const SettingsScreen: React.FC = () => {
             <View
               style={[
                 styles.rowIcon,
-                { backgroundColor: colors.warningLight },
+                { backgroundColor: '#526B36' },
               ]}
             >
               <Ionicons
                 name="checkmark-done-outline"
                 size={17}
-                color={colors.warning}
+                color="#F4F6EF"
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -818,7 +818,7 @@ export const SettingsScreen: React.FC = () => {
       {/* 7. ABOUT */}
       <View style={styles.group}>
         <Text style={[styles.groupTitle, { color: colors.textMuted }]}>
-          ABOUT
+          App
         </Text>
         <View
           style={[
@@ -1111,7 +1111,7 @@ export const SettingsScreen: React.FC = () => {
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                 onPress={saveCategory}
               >
-                <Text style={[styles.saveBtnText, { color: colors.white }]}>
+                <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
                   Save
                 </Text>
               </TouchableOpacity>
@@ -1239,7 +1239,7 @@ export const SettingsScreen: React.FC = () => {
                     style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                     onPress={() => handleValidateAndImport('replace')}
                   >
-                    <Text style={[styles.saveBtnText, { color: colors.white }]}>
+                    <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
                       Replace
                     </Text>
                   </TouchableOpacity>
@@ -1260,20 +1260,21 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 28,
+    paddingBottom: 120,
     gap: 16,
     maxWidth: 720,
     width: '100%',
     alignSelf: 'center',
   },
   group: {
-    gap: 7,
+    gap: 9,
   },
   groupTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.25,
     paddingHorizontal: 4,
+    color: '#20251D',
   },
   catHeaderActions: {
     flexDirection: 'row',
@@ -1285,13 +1286,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   groupCard: {
-    borderRadius: RADIUS.lg,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 13,
-    gap: 6,
+    padding: 16,
+    gap: 10,
   },
   groupCardFlush: {
-    borderRadius: RADIUS.lg,
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -1410,14 +1411,14 @@ const styles = StyleSheet.create({
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 11.5,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
   },
   rowIcon: {
-    width: 33,
-    height: 33,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },

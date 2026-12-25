@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 24,
+    paddingBottom: 120,
     gap: 12,
   },
   kpiGrid: {

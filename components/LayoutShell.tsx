@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
-  Platform,
+  Image,
+  Modal,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -8,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/AppContext';
 import { APP_INFO, NavRoute } from '../lib/types';
@@ -25,51 +26,26 @@ interface NavItem {
   activeIcon: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  {
-    route: 'Home',
-    label: 'Home',
-    icon: 'home-outline',
-    activeIcon: 'home',
-  },
-  {
-    route: 'Tasks',
-    label: 'Tasks',
-    icon: 'checkmark-circle-outline',
-    activeIcon: 'checkmark-circle',
-  },
-  {
-    route: 'AIPlanner',
-    label: 'AI Planner',
-    shortLabel: 'AI Plan',
-    icon: 'sparkles-outline',
-    activeIcon: 'sparkles',
-  },
-  {
-    route: 'Calendar',
-    label: 'Calendar',
-    icon: 'calendar-outline',
-    activeIcon: 'calendar',
-  },
-  {
-    route: 'Progress',
-    label: 'Progress',
-    icon: 'bar-chart-outline',
-    activeIcon: 'bar-chart',
-  },
-  {
-    route: 'Settings',
-    label: 'Settings',
-    icon: 'settings-outline',
-    activeIcon: 'settings',
-  },
+const PRIMARY_NAV_ITEMS: NavItem[] = [
+  { route: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { route: 'Tasks', label: 'Tasks', icon: 'list-outline', activeIcon: 'list' },
+  { route: 'AIPlanner', label: 'AI Planner', shortLabel: 'AI Plan', icon: 'sparkles-outline', activeIcon: 'sparkles' },
 ];
+
+const SECONDARY_NAV_ITEMS: NavItem[] = [
+  { route: 'Calendar', label: 'Calendar', icon: 'calendar-outline', activeIcon: 'calendar' },
+  { route: 'Progress', label: 'Progress', icon: 'stats-chart-outline', activeIcon: 'stats-chart' },
+  { route: 'Settings', label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
+];
+
+const ALL_NAV_ITEMS = [...PRIMARY_NAV_ITEMS, ...SECONDARY_NAV_ITEMS];
 
 export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const [moreMenuVisible, setMoreMenuVisible] = useState(false);
   const isDesktop = width >= 900;
   const {
     activeRoute,
@@ -78,7 +54,6 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
     tasks,
     settings,
     colors,
-    isDark,
   } = useApp();
 
   const today = getTodayISO();
@@ -86,15 +61,13 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
     (t) => t.due_date === today && t.status !== 'Completed'
   ).length;
   const overdueCount = tasks.filter((t) => isTaskOverdue(t, today)).length;
-  const activeNav = NAV_ITEMS.find((n) => n.route === activeRoute) || NAV_ITEMS[0];
+  const activeNav = ALL_NAV_ITEMS.find((n) => n.route === activeRoute) || PRIMARY_NAV_ITEMS[0];
+  const isSecondaryRoute = SECONDARY_NAV_ITEMS.some((item) => item.route === activeRoute);
 
-  const webGlassStyle =
-    Platform.OS === 'web'
-      ? ({
-          backdropFilter: 'blur(22px) saturate(165%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(165%)',
-        } as any)
-      : {};
+  const navigateTo = (route: NavRoute) => {
+    setActiveRoute(route);
+    setMoreMenuVisible(false);
+  };
 
   if (isDesktop) {
     return (
@@ -105,41 +78,23 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             { paddingTop: insets.top, paddingBottom: insets.bottom },
           ]}
         >
-          {/* Frosted Glass Sidebar */}
           <View
             style={[
               styles.sidebar,
               {
-                backgroundColor:
-                  Platform.OS === 'web'
-                    ? colors.sidebarBg
-                    : isDark
-                    ? 'rgba(18, 21, 30, 0.58)'
-                    : 'rgba(255, 255, 255, 0.58)',
+                backgroundColor: colors.sidebarBg,
                 borderRightColor: colors.border,
               },
-              webGlassStyle,
             ]}
           >
-            {Platform.OS !== 'web' ? (
-              <BlurView
-                intensity={40}
-                tint={isDark ? 'dark' : 'light'}
-                experimentalBlurMethod="dimezisBlurView"
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
             <View style={styles.sidebarInner}>
               <View style={styles.brandRow}>
-                <View
-                  style={[styles.logoMark, { backgroundColor: colors.primary }]}
-                >
-                  <Ionicons
-                    name="checkmark-done"
-                    size={16}
-                    color={colors.white}
-                  />
-                </View>
+                <Image
+                  source={require('../assets/icon.png')}
+                  style={styles.logoMark}
+                  resizeMode="cover"
+                  accessibilityLabel="DailyFlow app logo"
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.brandTitle, { color: colors.text }]}>
                     {APP_INFO.name}
@@ -157,15 +112,15 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                 style={[styles.quickAddBtn, { backgroundColor: colors.primary }]}
                 onPress={() => openTaskForm()}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Create task"
               >
-                <Ionicons name="add" size={18} color={colors.white} />
-                <Text style={[styles.quickAddText, { color: colors.white }]}>
-                  New Task
-                </Text>
+                <Ionicons name="add" size={22} color={colors.onPrimary} />
               </TouchableOpacity>
 
               <View style={styles.navList}>
-                {NAV_ITEMS.map((item) => {
+                <Text style={[styles.navSectionLabel, { color: colors.textMuted }]}>WORKSPACE</Text>
+                {PRIMARY_NAV_ITEMS.map((item) => {
                   const isActive = activeRoute === item.route;
                   const badge =
                     item.route === 'Home' && todayPendingCount > 0
@@ -173,65 +128,33 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                       : item.route === 'Tasks' && overdueCount > 0
                       ? overdueCount
                       : 0;
-                  const badgeIsAlert =
-                    item.route === 'Tasks' && overdueCount > 0;
-
                   return (
                     <TouchableOpacity
                       key={item.route}
-                      style={[
-                        styles.navItem,
-                        isActive && {
-                          backgroundColor: colors.primaryLight,
-                        },
-                      ]}
-                      onPress={() => setActiveRoute(item.route)}
-                      activeOpacity={0.7}
+                      style={[styles.navItem, isActive && { backgroundColor: colors.primaryLight }]}
+                      onPress={() => navigateTo(item.route)}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.label}
+                      accessibilityState={{ selected: isActive }}
                     >
-                      <Ionicons
-                        name={(isActive ? item.activeIcon : item.icon) as any}
-                        size={18}
-                        color={isActive ? colors.primary : colors.textSecondary}
-                      />
-                      <Text
-                        style={[
-                          styles.navLabel,
-                          {
-                            color: isActive
-                              ? colors.primary
-                              : colors.textSecondary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {item.label}
-                      </Text>
+                      <Ionicons name={(isActive ? item.activeIcon : item.icon) as any} size={18} color={isActive ? colors.primary : colors.textSecondary} />
+                      <Text style={[styles.navLabel, { color: isActive ? colors.primary : colors.textSecondary, fontWeight: isActive ? '700' : '500' }]} numberOfLines={1}>{item.label}</Text>
                       {badge > 0 ? (
-                        <View
-                          style={[
-                            styles.navBadge,
-                            {
-                              backgroundColor: badgeIsAlert
-                                ? colors.dangerLight
-                                : colors.surfaceMuted,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.navBadgeText,
-                              {
-                                color: badgeIsAlert
-                                  ? colors.danger
-                                  : colors.textSecondary,
-                              },
-                            ]}
-                          >
-                            {badge}
-                          </Text>
+                        <View style={[styles.navBadge, { backgroundColor: item.route === 'Tasks' ? colors.dangerLight : colors.surfaceMuted }]}>
+                          <Text style={[styles.navBadgeText, { color: item.route === 'Tasks' ? colors.danger : colors.textSecondary }]}>{badge}</Text>
                         </View>
                       ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+                <Text style={[styles.navSectionLabel, styles.secondaryNavHeading, { color: colors.textMuted }]}>MORE</Text>
+                {SECONDARY_NAV_ITEMS.filter((item) => item.route !== 'Settings').map((item) => {
+                  const isActive = activeRoute === item.route;
+                  return (
+                    <TouchableOpacity key={item.route} style={[styles.navItem, isActive && { backgroundColor: colors.primaryLight }]} onPress={() => navigateTo(item.route)} activeOpacity={0.75} accessibilityRole="button" accessibilityState={{ selected: isActive }}>
+                      <Ionicons name={(isActive ? item.activeIcon : item.icon) as any} size={18} color={isActive ? colors.primary : colors.textSecondary} />
+                      <Text style={[styles.navLabel, { color: isActive ? colors.primary : colors.textSecondary, fontWeight: isActive ? '700' : '500' }]}>{item.label}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -245,7 +168,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                     borderColor: colors.border,
                   },
                 ]}
-                onPress={() => setActiveRoute('Settings')}
+                onPress={() => navigateTo('Settings')}
                 activeOpacity={0.75}
               >
                 <View
@@ -327,16 +250,13 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
                   onPress={() => openTaskForm()}
                   activeOpacity={0.85}
                 >
-                  <Ionicons name="add" size={17} color={colors.white} />
-                  <Text style={[styles.topAddText, { color: colors.white }]}>
-                    New Task
-                  </Text>
+                  <Ionicons name="add" size={22} color={colors.onPrimary} />
                 </TouchableOpacity>
               </View>
             </View>
             <View style={styles.contentArea}>
               {children}
-              <FloatingAIAssistant />
+              {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
             </View>
           </View>
         </View>
@@ -353,7 +273,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             <View
               style={[styles.mobileLogo, { backgroundColor: colors.primary }]}
             >
-              <Ionicons name="checkmark-done" size={14} color={colors.white} />
+              <Ionicons name={activeNav.icon as any} size={16} color={colors.onPrimary} />
             </View>
             <Text
               style={[styles.mobileTitle, { color: colors.text }]}
@@ -371,119 +291,61 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             onPress={() => openTaskForm()}
             activeOpacity={0.85}
           >
-            <Ionicons name="add" size={17} color={colors.white} />
-            <Text style={[styles.mobileAddText, { color: colors.white }]}>
-              New Task
-            </Text>
+            <Ionicons name="add" size={23} color={colors.onPrimary} />
           </TouchableOpacity>
         </View>
 
         <View style={styles.contentArea}>
           {children}
-          <FloatingAIAssistant />
+          {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
         </View>
 
-        <View
-          style={[
-            styles.floatingNavWrap,
-            { paddingBottom: Math.max(8, insets.bottom + 4) },
-          ]}
-          pointerEvents="box-none"
-        >
-          <View
-            style={[
-              styles.floatingBar,
-              SHADOWS.floating,
-              {
-                // Solid, high-contrast dock surface; deliberately no transparency or blur.
-                backgroundColor: isDark ? '#292D40' : '#FFFFFF',
-                borderColor: isDark ? '#555B73' : '#D9DDEA',
-                borderWidth: 1,
-                zIndex: 20,
-                elevation: 18,
-                shadowColor: '#000000',
-                shadowOpacity: isDark ? 0.42 : 0.16,
-                shadowRadius: 16,
-                shadowOffset: { width: 0, height: 6 },
-              },
-            ]}
-          >
-            <View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  backgroundColor: isDark ? '#292D40' : '#FFFFFF',
-                  borderRadius: 22,
-                },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  borderRadius: 22,
-                  borderWidth: 1,
-                  borderColor: isDark ? '#555B73' : '#D9DDEA',
-                },
-              ]}
-            />
-            {NAV_ITEMS.map((item) => {
+        <View style={[styles.floatingNavWrap, { paddingBottom: Math.max(8, insets.bottom + 4) }]} pointerEvents="box-none">
+          <View style={[styles.floatingBar, { backgroundColor: colors.glassNav, borderColor: colors.glassBorder }]}>
+            {PRIMARY_NAV_ITEMS.map((item) => {
               const isActive = activeRoute === item.route;
-              const badge =
-                item.route === 'Tasks' && overdueCount > 0 ? overdueCount : 0;
-
+              const badge = item.route === 'Tasks' ? overdueCount : item.route === 'Home' ? todayPendingCount : 0;
               return (
-                <TouchableOpacity
-                  key={item.route}
-                  style={styles.bottomTab}
-                  onPress={() => setActiveRoute(item.route)}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.bottomIconPill,
-                      item.route === 'AIPlanner' && styles.aiPlannerCircle,
-                      item.route === 'AIPlanner' && {
-                        backgroundColor: colors.primary,
-                        borderColor: isActive ? colors.white : colors.primary,
-                      },
-                      isActive && item.route !== 'AIPlanner' && { backgroundColor: colors.primaryLight },
-                      isActive && item.route === 'AIPlanner' && styles.aiPlannerCircleActive,
-                    ]}
-                  >
-                    <Ionicons
-                      name={(isActive ? item.activeIcon : item.icon) as any}
-                      size={item.route === 'AIPlanner' ? 19 : 19}
-                      color={item.route === 'AIPlanner' ? colors.white : isActive ? colors.primary : colors.textMuted}
-                    />
-                    {badge > 0 ? (
-                      <View
-                        style={[
-                          styles.bottomDot,
-                          { backgroundColor: colors.danger },
-                        ]}
-                      />
-                    ) : null}
+                <TouchableOpacity key={item.route} style={styles.bottomTab} onPress={() => navigateTo(item.route)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{ selected: isActive }}>
+                  <View style={[styles.bottomIconPill, isActive && { backgroundColor: colors.primaryLight }]}>
+                    <Ionicons name={(isActive ? item.activeIcon : item.icon) as any} size={20} color={isActive ? colors.primary : colors.textMuted} />
+                    {badge > 0 ? <View style={[styles.bottomDot, { backgroundColor: item.route === 'Tasks' ? colors.danger : colors.primary }]} /> : null}
                   </View>
-                  <Text
-                    style={[
-                      styles.bottomLabel,
-                      {
-                        color: item.route === 'AIPlanner' ? colors.primary : isActive ? colors.primary : colors.textMuted,
-                        fontWeight: item.route === 'AIPlanner' || isActive ? '700' : '500',
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.shortLabel || item.label}
-                  </Text>
+                  <Text style={[styles.bottomLabel, { color: isActive ? colors.primary : colors.textMuted, fontWeight: isActive ? '700' : '500' }]} numberOfLines={1}>{item.shortLabel || item.label}</Text>
                 </TouchableOpacity>
               );
             })}
+            <TouchableOpacity style={styles.bottomTab} onPress={() => setMoreMenuVisible(true)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="More destinations" accessibilityState={{ selected: isSecondaryRoute }}>
+              <View style={[styles.bottomIconPill, isSecondaryRoute && { backgroundColor: colors.primaryLight }]}>
+                <Ionicons name={isSecondaryRoute ? 'grid' : 'grid-outline'} size={20} color={isSecondaryRoute ? colors.primary : colors.textMuted} />
+              </View>
+              <Text style={[styles.bottomLabel, { color: isSecondaryRoute ? colors.primary : colors.textMuted, fontWeight: isSecondaryRoute ? '700' : '500' }]}>More</Text>
+            </TouchableOpacity>
           </View>
         </View>
+
+        <Modal visible={moreMenuVisible} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMoreMenuVisible(false)}>
+          <Pressable style={styles.moreMenuBackdrop} onPress={() => setMoreMenuVisible(false)}>
+            <Pressable style={[styles.moreMenuPanel, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]} onPress={() => {}}>
+              <View style={styles.moreMenuHeader}>
+                <Text style={[styles.moreMenuTitle, { color: colors.text }]}>More</Text>
+                <TouchableOpacity onPress={() => setMoreMenuVisible(false)} style={styles.moreMenuClose} accessibilityRole="button" accessibilityLabel="Close menu">
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              {SECONDARY_NAV_ITEMS.map((item) => {
+                const isActive = activeRoute === item.route;
+                return (
+                  <TouchableOpacity key={item.route} style={[styles.moreMenuItem, isActive && { backgroundColor: colors.primaryLight }]} onPress={() => navigateTo(item.route)} activeOpacity={0.75} accessibilityRole="button" accessibilityState={{ selected: isActive }}>
+                    <Ionicons name={(isActive ? item.activeIcon : item.icon) as any} size={20} color={isActive ? colors.primary : colors.textSecondary} />
+                    <Text style={[styles.moreMenuItemText, { color: isActive ? colors.primary : colors.text }]}>{item.label}</Text>
+                    {isActive ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </Pressable>
+          </Pressable>
+        </Modal>
       </View>
     </AmbientBackground>
   );
@@ -500,7 +362,6 @@ const styles = StyleSheet.create({
   sidebar: {
     width: 244,
     borderRightWidth: 1,
-    overflow: 'hidden',
   },
   sidebarInner: {
     flex: 1,
@@ -531,13 +392,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   quickAddBtn: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   quickAddText: {
     fontSize: 13.5,
@@ -545,14 +404,26 @@ const styles = StyleSheet.create({
   },
   navList: {
     flex: 1,
-    gap: 3,
+    gap: 5,
+  },
+  navSectionLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    paddingHorizontal: 11,
+    paddingTop: 8,
+    paddingBottom: 3,
+  },
+  secondaryNavHeading: {
+    marginTop: 12,
   },
   navItem: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 11,
-    paddingVertical: 9.5,
+    paddingVertical: 9,
     borderRadius: 11,
   },
   navLabel: {
@@ -642,12 +513,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   topAddBtn: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 11,
+    justifyContent: 'center',
   },
   topAddText: {
     fontSize: 13.5,
@@ -672,9 +542,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   mobileLogo: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -684,12 +554,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   mobileAddBtn: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 13,
-    paddingVertical: 7.5,
-    borderRadius: RADIUS.pill,
+    justifyContent: 'center',
   },
   mobileAddText: {
     fontSize: 13,
@@ -701,49 +570,77 @@ const styles = StyleSheet.create({
   },
   floatingBar: {
     flexDirection: 'row',
-    borderRadius: 22,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 5,
     overflow: 'visible',
   },
   bottomTab: {
     flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 1.5,
-  },
-  aiPlannerCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    marginTop: -11,
-    marginBottom: 1,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#7659ED',
-    shadowOpacity: 0.34,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 14,
-    zIndex: 5,
-  },
-  aiPlannerCircleActive: {
-    borderWidth: 2.5,
-    shadowOpacity: 0.48,
-    shadowRadius: 10,
-    elevation: 7,
+    gap: 2,
   },
   bottomIconPill: {
     position: 'relative',
+    minWidth: 36,
+    minHeight: 30,
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  moreMenuBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    backgroundColor: 'rgba(10, 12, 18, 0.38)',
+  },
+  moreMenuPanel: {
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 12,
+    gap: 4,
+    shadowColor: '#000000',
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+  },
+  moreMenuHeader: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+  },
+  moreMenuTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  moreMenuClose: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreMenuItem: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  moreMenuItemText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
   },
   bottomDot: {
     position: 'absolute',
