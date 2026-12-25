@@ -1545,38 +1545,6 @@ export const AIPlannerScreen: React.FC = () => {
                                 styles.editChip,
                                 { backgroundColor: colors.surfaceMuted },
                               ]}
-                              onPress={() => handleSwapBlock(block.id, 'up')}
-                              disabled={idx === 0}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Move ${block.title} earlier`}
-                            >
-                              <Ionicons
-                                name="arrow-up"
-                                size={13}
-                                color={colors.textSecondary}
-                              />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[
-                                styles.editChip,
-                                { backgroundColor: colors.surfaceMuted },
-                              ]}
-                              onPress={() => handleSwapBlock(block.id, 'down')}
-                              disabled={idx === activePlan.schedule.length - 1}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Move ${block.title} later`}
-                            >
-                              <Ionicons
-                                name="arrow-down"
-                                size={13}
-                                color={colors.textSecondary}
-                              />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[
-                                styles.editChip,
-                                { backgroundColor: colors.surfaceMuted },
-                              ]}
                               onPress={() => {
                                 setMovingBlock(block);
                                 setMoveTimeInput(block.start_time);
