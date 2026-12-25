@@ -59,20 +59,6 @@ export const AmbientBackground: React.FC<{ children: React.ReactNode }> = ({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orbTopRight,
-          { backgroundColor: colors.ambientOrbPrimary },
-        ]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.orbBottomLeft,
-          { backgroundColor: colors.ambientOrbSecondary },
-        ]}
-      />
       {children}
     </View>
   );
@@ -87,21 +73,5 @@ const styles = StyleSheet.create({
   container: {
     borderRadius: RADIUS.lg,
     overflow: 'hidden',
-  },
-  orbTopRight: {
-    position: 'absolute',
-    top: -90,
-    right: -80,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-  },
-  orbBottomLeft: {
-    position: 'absolute',
-    bottom: -100,
-    left: -90,
-    width: 320,
-    height: 320,
-    borderRadius: 160,
   },
 });
