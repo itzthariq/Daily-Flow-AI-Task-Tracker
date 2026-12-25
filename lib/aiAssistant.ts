@@ -257,9 +257,18 @@ export function normalizeAssistantResponse(
       const newTitle = typeof a.new_title === 'string' ? a.new_title.trim() : '';
       if (!newTitle || newTitle.length > 160) continue;
       payload.new_title = newTitle;
-      if (typeof a.due_date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(a.due_date)) payload.due_date = a.due_date;
-      if (typeof a.due_time === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) payload.due_time = a.due_time;
-      if (PRIORITY_OPTIONS.includes(a.priority as Priority)) payload.priority = a.priority as Priority;
+      if (a.due_date !== undefined) {
+        if (!isValidISODate(a.due_date)) continue;
+        payload.due_date = a.due_date;
+      }
+      if (a.due_time !== undefined) {
+        if (typeof a.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) continue;
+        payload.due_time = a.due_time;
+      }
+      if (a.priority !== undefined) {
+        if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
+        payload.priority = a.priority as Priority;
+      }
     } else if (actionType === 'update_priority') {
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
       payload.priority = a.priority as Priority;
@@ -291,36 +300,20 @@ export function normalizeAssistantResponse(
       if (list.length === 0) continue;
       payload.subtasks = list;
     } else if (actionType === 'create_task') {
-      const tTitle =
-        typeof a.task_title === 'string' ? a.task_title.trim() : '';
-      if (!tTitle) continue;
-      payload.title = tTitle;
+      const tTitle = typeof a.task_title === 'string' ? a.task_title.trim() : '';
+      if (!tTitle || tTitle.length > 160) continue;
       if (typeof a.category_id !== 'string' || !categoryIds.has(a.category_id)) continue;
+      if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
+      if (!isValidISODate(a.due_date)) continue;
+      if (typeof a.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) continue;
+      if (a.estimated_minutes != null && (typeof a.estimated_minutes !== 'number' || !Number.isFinite(a.estimated_minutes) || a.estimated_minutes <= 0 || a.estimated_minutes > 480)) continue;
+      payload.title = tTitle;
       payload.category_id = a.category_id;
-      if (typeof a.description === 'string' && a.description.trim()) {
-        payload.description = a.description.trim();
-      }
-      if (PRIORITY_OPTIONS.includes(a.priority as Priority)) {
-        payload.priority = a.priority as Priority;
-      }
-      if (
-        typeof a.due_date === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(a.due_date)
-      ) {
-        payload.due_date = a.due_date;
-      }
-      if (
-        typeof a.due_time === 'string' &&
-        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)
-      ) {
-        payload.due_time = a.due_time;
-      }
-      if (
-        typeof a.estimated_minutes === 'number' &&
-        a.estimated_minutes > 0
-      ) {
-        payload.estimated_minutes = Math.round(a.estimated_minutes);
-      }
+      payload.priority = a.priority as Priority;
+      payload.due_date = a.due_date;
+      payload.due_time = a.due_time;
+      if (typeof a.description === 'string' && a.description.trim()) payload.description = a.description.trim().slice(0, 300);
+      if (typeof a.estimated_minutes === 'number') payload.estimated_minutes = Math.round(a.estimated_minutes);
     }
 
     cleanActions.push({
