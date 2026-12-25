@@ -263,7 +263,7 @@ export const TasksScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segTabText,
-                    { color: active ? colors.white : colors.textSecondary },
+                    { color: active ? colors.onPrimary : colors.textSecondary },
                   ]}
                 >
                   {item.label}
@@ -271,7 +271,7 @@ export const TasksScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segCount,
-                    { color: active ? colors.white : colors.textMuted },
+                    { color: active ? colors.onPrimary : colors.textMuted },
                   ]}
                 >
                   {item.count}
