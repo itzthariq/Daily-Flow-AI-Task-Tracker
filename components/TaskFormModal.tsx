@@ -396,7 +396,7 @@ export const TaskFormModal: React.FC = () => {
                     onPress={handleInlineCreateCategory}
                   >
                     <Text
-                      style={[styles.inlineCatSaveText, { color: colors.white }]}
+                      style={[styles.inlineCatSaveText, { color: colors.onPrimary }]}
                     >
                       Add
                     </Text>
@@ -850,7 +850,7 @@ export const TaskFormModal: React.FC = () => {
                   style={[styles.subAddBtn, { backgroundColor: colors.primary }]}
                   onPress={handleAddSubtask}
                 >
-                  <Ionicons name="add" size={18} color={colors.white} />
+                  <Ionicons name="add" size={18} color={colors.onPrimary} />
                 </TouchableOpacity>
               </View>
               {subtasks.length > 0 ? (
@@ -968,8 +968,8 @@ export const TaskFormModal: React.FC = () => {
               onPress={handleSave}
               activeOpacity={0.85}
             >
-              <Ionicons name="checkmark" size={16} color={colors.white} />
-              <Text style={[styles.saveBtnText, { color: colors.white }]}>
+              <Ionicons name="checkmark" size={16} color={colors.onPrimary} />
+              <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
                 {isEditing ? 'Save Changes' : 'Create Task'}
               </Text>
             </TouchableOpacity>
