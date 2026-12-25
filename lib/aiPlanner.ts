@@ -461,6 +461,64 @@ export async function generateAIDailyPlan(params: {
 }
 
 // Conflict-safe local schedule editing helpers (never modify original Task records)
+export function reorderScheduleBlock(
+  schedule: ScheduleBlock[],
+  blockId: string,
+  targetBlockId: string
+): { ok: boolean; error?: string; schedule?: ScheduleBlock[] } {
+  const sorted = [...schedule].sort(
+    (a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time)
+  );
+  const fromIndex = sorted.findIndex((block) => block.id === blockId);
+  const toIndex = sorted.findIndex((block) => block.id === targetBlockId);
+
+  if (fromIndex < 0 || toIndex < 0) {
+    return { ok: false, error: 'Schedule item not found.' };
+  }
+  if (fromIndex === toIndex) return { ok: true, schedule: sorted };
+  if (sorted[fromIndex].type === 'prayer') {
+    return { ok: false, error: 'Verified prayer blocks cannot be moved.' };
+  }
+
+  const firstIndex = Math.min(fromIndex, toIndex);
+  const lastIndex = Math.max(fromIndex, toIndex);
+  if (sorted.slice(firstIndex, lastIndex + 1).some((block) => block.type === 'prayer')) {
+    return { ok: false, error: 'Tasks cannot be dragged across a fixed prayer block.' };
+  }
+
+  const next = [...sorted];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+
+  // Keep the timeline's original start-time slots fixed. A block can only occupy
+  // a slot if its duration fits before the next slot, preventing overlaps.
+  const slotStarts = sorted.map((block) => timeToMinutes(block.start_time));
+  const placed = next.map((block, index) => {
+    const start = slotStarts[index];
+    const end = start + block.duration_minutes;
+    return { ...block, start_time: minutesToHHMM(start), end_time: minutesToHHMM(end) };
+  });
+
+  for (let index = 0; index < placed.length; index += 1) {
+    const block = placed[index];
+    const start = timeToMinutes(block.start_time);
+    const end = timeToMinutes(block.end_time);
+    const expectedEnd = start + block.duration_minutes;
+    const nextStart = index < placed.length - 1
+      ? timeToMinutes(placed[index + 1].start_time)
+      : 23 * 60 + 59;
+
+    if (end <= start || expectedEnd > 23 * 60 + 59 || end !== expectedEnd || end > nextStart) {
+      return {
+        ok: false,
+        error: `"${block.title}" does not fit in that time slot without a conflict.`,
+      };
+    }
+  }
+
+  return { ok: true, schedule: placed };
+}
+
 export function swapAdjacentScheduleBlocks(
   schedule: ScheduleBlock[],
   blockId: string,

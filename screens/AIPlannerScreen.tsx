@@ -37,11 +37,13 @@ import {
   insertBreakIntoSchedule,
   moveBlockToTime,
   recomputePlanTotals,
+  reorderScheduleBlock,
   swapAdjacentScheduleBlocks,
 } from '../lib/aiPlanner';
 import { EmptyState, StatusBadge } from '../components/Badges';
 import { DatePickerModal } from '../components/DatePickerModal';
 import { GlassSurface } from '../components/GlassView';
+import { DraggableScheduleHandle } from '../components/DraggableScheduleHandle';
 
 const INSTRUCTION_PRESETS = [
   'I have an appointment at 4 PM.',
@@ -118,6 +120,10 @@ export const AIPlannerScreen: React.FC = () => {
   const [breakDurInput, setBreakDurInput] = useState('15');
   const [breakTitleInput, setBreakTitleInput] = useState('Short Break');
   const [breakErr, setBreakErr] = useState('');
+  const [draggingBlockId, setDraggingBlockId] = useState<string | null>(null);
+  const [dropTargetBlockId, setDropTargetBlockId] = useState<string | null>(null);
+  const timelineRowRefs = useRef<Record<string, View | null>>({});
+  const dragBoundsRef = useRef<Array<{ id: string; top: number; bottom: number; center: number }>>([]);
 
   const taskMap = useMemo(
     () => new Map<string, Task>(tasks.map((t) => [t.id, t])),
@@ -253,6 +259,53 @@ export const AIPlannerScreen: React.FC = () => {
     void handleGenerate();
   };
 
+  const handleDragStart = (blockId: string) => {
+    setDraggingBlockId(blockId);
+    setDropTargetBlockId(blockId);
+    const blocks = activePlan?.schedule || [];
+    Promise.all(
+      blocks.map((block) => new Promise<{ id: string; top: number; bottom: number; center: number } | null>((resolve) => {
+        const row = timelineRowRefs.current[block.id];
+        if (!row) { resolve(null); return; }
+        row.measureInWindow((_x, y, _width, height) => {
+          resolve({ id: block.id, top: y, bottom: y + height, center: y + height / 2 });
+        });
+      }))
+    ).then((bounds) => {
+      dragBoundsRef.current = bounds.filter((item): item is { id: string; top: number; bottom: number; center: number } => Boolean(item));
+    });
+  };
+
+  const findDropTarget = (absoluteY: number) => {
+    const bounds = dragBoundsRef.current;
+    if (!bounds.length) return null;
+    return bounds.find((item) => absoluteY >= item.top && absoluteY <= item.bottom)
+      || bounds.reduce((closest, item) =>
+        Math.abs(item.center - absoluteY) < Math.abs(closest.center - absoluteY) ? item : closest
+      );
+  };
+
+  const handleDragMove = (_blockId: string, absoluteY: number) => {
+    const target = findDropTarget(absoluteY);
+    if (target) setDropTargetBlockId((current) => current === target.id ? current : target.id);
+  };
+
+  const handleDragEnd = async (blockId: string, absoluteY: number) => {
+    const target = findDropTarget(absoluteY);
+    setDraggingBlockId(null);
+    setDropTargetBlockId(null);
+    dragBoundsRef.current = [];
+    if (!activePlan || !target || target.id === blockId) return;
+
+    const result = reorderScheduleBlock(activePlan.schedule, blockId, target.id);
+    if (!result.ok || !result.schedule) {
+      showToast(result.error || 'Could not reorder this schedule item.', 'error');
+      return;
+    }
+    await applyScheduleUpdate(result.schedule);
+    showToast('Schedule reordered. Review and approve the updated plan.', 'success');
+  };
+
   const applyScheduleUpdate = async (
     nextSchedule: ScheduleBlock[],
     extra?: Partial<DailyAIPlan>
@@ -262,6 +315,8 @@ export const AIPlannerScreen: React.FC = () => {
     const updated: DailyAIPlan = {
       ...activePlan,
       ...extra,
+      status: 'draft',
+      approved_at: null,
       schedule: nextSchedule,
       total_productive_minutes: totals.total_productive_minutes,
       total_break_minutes: totals.total_break_minutes,
@@ -1255,9 +1310,16 @@ export const AIPlannerScreen: React.FC = () => {
             ]}
           >
             <View style={styles.timelineHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Timeline
-              </Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Timeline
+                </Text>
+                {editMode ? (
+                  <Text style={[styles.reasonText, { color: colors.textMuted, marginTop: 2 }]}>
+                    Press and hold the grip to drag and reorder.
+                  </Text>
+                ) : null}
+              </View>
               <TouchableOpacity
                 onPress={() =>
                   showConfirm({
@@ -1330,6 +1392,8 @@ export const AIPlannerScreen: React.FC = () => {
                     ) : null}
 
                     <View
+                      ref={(node) => { timelineRowRefs.current[block.id] = node; }}
+                      collapsable={false}
                       style={[
                         styles.timelineRow,
                         idx < activePlan.schedule.length - 1 && {
@@ -1337,6 +1401,11 @@ export const AIPlannerScreen: React.FC = () => {
                           borderBottomColor: colors.borderLight,
                         },
                         isCompleted && { opacity: 0.65 },
+                        draggingBlockId === block.id && { opacity: 0.45 },
+                        dropTargetBlockId === block.id && draggingBlockId !== block.id && {
+                          backgroundColor: colors.primaryLight,
+                          borderRadius: 10,
+                        },
                       ]}
                     >
                       {/* Time Column */}
@@ -1363,14 +1432,25 @@ export const AIPlannerScreen: React.FC = () => {
 
                       {/* Content */}
                       <View style={styles.blockContent}>
-                        <TouchableOpacity
-                          disabled={!linkedTask}
-                          onPress={() => {
-                            if (linkedTask) openTaskDetail(linkedTask.id);
-                          }}
-                          activeOpacity={0.7}
-                        >
-                          <Text
+                        <View style={styles.blockTitleRow}>
+                          {editMode && block.type !== 'prayer' ? (
+                            <DraggableScheduleHandle
+                              blockId={block.id}
+                              color={colors.textMuted}
+                              onDragStart={handleDragStart}
+                              onDragMove={handleDragMove}
+                              onDragEnd={handleDragEnd}
+                            />
+                          ) : null}
+                          <TouchableOpacity
+                            style={styles.blockTitleTouchable}
+                            disabled={!linkedTask}
+                            onPress={() => {
+                              if (linkedTask) openTaskDetail(linkedTask.id);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text
                             style={[
                               styles.blockTitle,
                               {
@@ -1383,9 +1463,10 @@ export const AIPlannerScreen: React.FC = () => {
                               },
                             ]}
                           >
-                            {block.title}
-                          </Text>
-                        </TouchableOpacity>
+                              {block.title}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
 
                         <View style={styles.blockMetaRow}>
                           <View
@@ -1471,34 +1552,6 @@ export const AIPlannerScreen: React.FC = () => {
                                 styles.editChip,
                                 { backgroundColor: colors.surfaceMuted },
                               ]}
-                              onPress={() => handleSwapBlock(block.id, 'up')}
-                              disabled={idx === 0}
-                            >
-                              <Ionicons
-                                name="arrow-up"
-                                size={13}
-                                color={colors.textSecondary}
-                              />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[
-                                styles.editChip,
-                                { backgroundColor: colors.surfaceMuted },
-                              ]}
-                              onPress={() => handleSwapBlock(block.id, 'down')}
-                              disabled={idx === activePlan.schedule.length - 1}
-                            >
-                              <Ionicons
-                                name="arrow-down"
-                                size={13}
-                                color={colors.textSecondary}
-                              />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[
-                                styles.editChip,
-                                { backgroundColor: colors.surfaceMuted },
-                              ]}
                               onPress={() => {
                                 setMovingBlock(block);
                                 setMoveTimeInput(block.start_time);
@@ -1535,6 +1588,13 @@ export const AIPlannerScreen: React.FC = () => {
                                 Duration
                               </Text>
                             </TouchableOpacity>
+                            <DraggableScheduleHandle
+                              blockId={block.id}
+                              color={colors.textMuted}
+                              onDragStart={handleDragStart}
+                              onDragMove={handleDragMove}
+                              onDragEnd={handleDragEnd}
+                            />
                             <TouchableOpacity
                               style={[
                                 styles.editChip,
@@ -2414,6 +2474,7 @@ const styles = StyleSheet.create({
   timeCol: {
     width: 64,
     gap: 1,
+    alignItems: 'flex-start',
   },
   timeStart: {
     fontSize: 12.5,
@@ -2428,6 +2489,15 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderRadius: 2,
     minHeight: 30,
+  },
+  blockTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  blockTitleTouchable: {
+    flex: 1,
+    minWidth: 0,
   },
   blockContent: {
     flex: 1,
