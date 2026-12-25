@@ -308,8 +308,8 @@ export const FloatingAIAssistant: React.FC = () => {
               },
             ]}
           >
-            <Ionicons name="sparkles" size={19} color={colors.white} />
-            <Text style={[styles.fabText, { color: colors.white }]}>AI</Text>
+            <Ionicons name="sparkles" size={19} color={colors.isDark ? '#20251D' : colors.white} />
+            <Text style={[styles.fabText, { color: colors.isDark ? '#20251D' : colors.white }]}>AI</Text>
           </Pressable>
         </Animated.View>
       ) : null}
