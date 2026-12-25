@@ -151,11 +151,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
       continue;
     }
     if (act.action_type === 'update_task_title' && act.due_date != null && !isValidISODate(act.due_date)) continue;
-    if (
-      act.action_type === 'update_task_title' &&
-      act.due_time != null &&
-        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
-    ) continue;
+    if (act.action_type === 'update_task_title' && act.due_time != null && (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))) continue;
     if (
       act.action_type === 'update_task_title' &&
       act.priority != null &&
@@ -174,11 +170,7 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     ) {
       continue;
     }
-    if (
-      act.action_type === 'reschedule_due_date' &&
-      act.due_time != null &&
-        typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time) ||
-    ) {
+    if (act.action_type === 'reschedule_due_date' && act.due_time != null && (typeof act.due_time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time))) {
       continue;
     }
     if (act.action_type === 'create_task') {
