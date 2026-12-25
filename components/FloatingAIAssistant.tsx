@@ -289,7 +289,7 @@ export const FloatingAIAssistant: React.FC = () => {
             styles.fabWrap,
             {
               right: isDesktop ? 24 : 16,
-              bottom: isDesktop ? 24 : 14,
+              bottom: isDesktop ? 24 : 92,
               transform: [{ scale: scaleAnim }],
             },
           ]}
@@ -308,7 +308,7 @@ export const FloatingAIAssistant: React.FC = () => {
               },
             ]}
           >
-            <Ionicons name="sparkles" size={19} color={colors.isDark ? '#20251D' : colors.white} />
+            <Ionicons name="sparkles" size={19} color={colors.onPrimary} />
             <Text style={[styles.fabText, { color: colors.isDark ? '#20251D' : colors.white }]}>AI</Text>
           </Pressable>
         </Animated.View>
