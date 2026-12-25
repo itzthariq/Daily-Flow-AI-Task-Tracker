@@ -25,7 +25,7 @@ import {
   parseISODate,
   sortTasksChronologically,
 } from '../lib/dateUtils';
-import { EmptyState, ProgressBar } from '../components/Badges';
+import { EmptyState } from '../components/Badges';
 import { TaskRowCard } from '../components/TaskRowCard';
 import { DatePickerModal } from '../components/DatePickerModal';
 
@@ -134,7 +134,7 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
+      style={styles.container}
       contentContainerStyle={[styles.content, isWide && styles.contentWide]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
