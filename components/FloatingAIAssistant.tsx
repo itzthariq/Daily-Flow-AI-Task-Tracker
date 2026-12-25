@@ -519,7 +519,7 @@ export const FloatingAIAssistant: React.FC = () => {
                             <Text
                               style={[
                                 styles.retryText,
-                                { color: colors.white },
+                                { color: colors.onPrimary },
                               ]}
                             >
                               Retry
@@ -675,12 +675,12 @@ export const FloatingAIAssistant: React.FC = () => {
                                     <Ionicons
                                       name="checkmark"
                                       size={14}
-                                      color={colors.white}
+                                      color={act.action_type === 'delete_task' ? colors.white : colors.onPrimary}
                                     />
                                     <Text
                                       style={[
                                         styles.approveActionText,
-                                        { color: colors.white },
+                                        { color: act.action_type === 'delete_task' ? colors.white : colors.onPrimary },
                                       ]}
                                     >
                                       Approve
@@ -786,7 +786,7 @@ export const FloatingAIAssistant: React.FC = () => {
                 }}
                 accessibilityLabel={sending ? 'Stop response' : 'Send message'}
               >
-                <Ionicons name={sending ? 'stop' : 'arrow-up'} size={18} color={colors.white} />
+                <Ionicons name={sending ? 'stop' : 'arrow-up'} size={18} color={colors.onPrimary} />
               </TouchableOpacity>
             </View>
           </View>
