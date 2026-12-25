@@ -549,6 +549,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         await persistTasks(nextList);
+        tasksRef.current = nextList;
         setTasks(nextList);
       } catch (err) {
         showToast('Could not update task in storage', 'error');
@@ -599,6 +600,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         await persistTasks(next);
+        tasksRef.current = next;
         setTasks(next);
       } catch (err) {
         showToast('Could not delete task from storage', 'error');
@@ -1217,12 +1219,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             ...(action.payload.priority ? { priority: action.payload.priority } : {}),
           };
           const updated = await updateTask(target.id, updates);
-          const saved = tasksRef.current.find((task) => task.id === target.id);
-          return !!updated && !!saved &&
-            saved.title === expectedTitle &&
-            (!updates.due_date || saved.due_date === updates.due_date) &&
-            (!updates.due_time || saved.due_time === updates.due_time) &&
-            (!updates.priority || saved.priority === updates.priority);
+          return !!updated &&
+            updated.title === expectedTitle &&
+            (!updates.due_date || updated.due_date === updates.due_date) &&
+            (!updates.due_time || updated.due_time === updates.due_time) &&
+            (!updates.priority || updated.priority === updates.priority);
         }
         if (
           action.action_type === 'update_priority' &&
