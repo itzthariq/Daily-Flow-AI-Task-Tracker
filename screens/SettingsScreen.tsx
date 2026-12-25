@@ -1239,7 +1239,7 @@ export const SettingsScreen: React.FC = () => {
                     style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                     onPress={() => handleValidateAndImport('replace')}
                   >
-                    <Text style={[styles.saveBtnText, { color: colors.white }]}>
+                    <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>
                       Replace
                     </Text>
                   </TouchableOpacity>
