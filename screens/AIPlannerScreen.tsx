@@ -1410,15 +1410,6 @@ export const AIPlannerScreen: React.FC = () => {
                     >
                       {/* Time Column */}
                       <View style={styles.timeCol}>
-                        {editMode && block.type !== 'prayer' ? (
-                          <DraggableScheduleHandle
-                            blockId={block.id}
-                            color={colors.textMuted}
-                            onDragStart={handleDragStart}
-                            onDragMove={handleDragMove}
-                            onDragEnd={handleDragEnd}
-                          />
-                        ) : null}
                         <Text
                           style={[styles.timeStart, { color: colors.text }]}
                         >
@@ -1617,6 +1608,13 @@ export const AIPlannerScreen: React.FC = () => {
                                 Duration
                               </Text>
                             </TouchableOpacity>
+                            <DraggableScheduleHandle
+                              blockId={block.id}
+                              color={colors.textMuted}
+                              onDragStart={handleDragStart}
+                              onDragMove={handleDragMove}
+                              onDragEnd={handleDragEnd}
+                            />
                             <TouchableOpacity
                               style={[
                                 styles.editChip,
