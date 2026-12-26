@@ -246,6 +246,8 @@ export const APP_INFO = {
 // AI Daily Planner Types
 export type PlannerRoutineType = 'office' | 'freelancer' | 'student' | 'flexible';
 export type PlannerDayStyle = 'focused' | 'balanced' | 'relaxed' | 'productive';
+export type PersonalTimePreference = 'before_work' | 'after_work' | 'flexible';
+export type WeekendRoutineType = 'rest' | 'light_work' | 'custom_work';
 
 export interface PlannerDayRoutine {
   wakeUpTime: string;
@@ -279,6 +281,8 @@ export interface PlannerPreferences {
   freeTimeMinutes: number;
   breakCount: number;
   lunchBreakMinutes: number;
+  personalTimePreference: PersonalTimePreference;
+  weekendRoutineType: WeekendRoutineType;
   weekendRoutineEnabled: boolean;
   weekendRoutine: PlannerDayRoutine;
 }
@@ -300,6 +304,8 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   freeTimeMinutes: 120,
   breakCount: 3,
   lunchBreakMinutes: 45,
+  personalTimePreference: 'flexible',
+  weekendRoutineType: 'rest',
   weekendRoutineEnabled: true,
   weekendRoutine: {
     wakeUpTime: '08:00',
