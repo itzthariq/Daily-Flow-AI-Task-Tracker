@@ -131,6 +131,7 @@ export function buildPlannerRequestPayload(
       free_time_minutes: dayRoutine.freeTimeMinutes, break_count: dayRoutine.breakCount,
       break_duration_minutes: dayRoutine.breakMinutes, lunch_duration_minutes: dayRoutine.lunchBreakMinutes,
       personal_time_preference: preferences.personalTimePreference,
+      free_time_window_enabled: useWeekendRoutine ? false : preferences.freeTimeWindowEnabled,
       weekend_routine_type: useWeekendRoutine ? preferences.weekendRoutineType : null,
       has_work_schedule: weekendHasWork,
       breaks_during_work_only: true,
