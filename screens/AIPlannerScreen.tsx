@@ -740,7 +740,7 @@ export const AIPlannerScreen: React.FC = () => {
                     ['freeTimeStartTime', 'Free time starts', '19:00'],
                     ['freeTimeEndTime', 'Free time ends', '21:00'],
                   ] as const).map(([field, label, placeholder]) => (
-                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
                       <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
                       <TouchableOpacity
                         activeOpacity={0.75}
@@ -749,7 +749,7 @@ export const AIPlannerScreen: React.FC = () => {
                         style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
                         onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}
                       >
-                        <Text style={[styles.prefInput, styles.timeTextInput, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
+                        <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
                         <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
                           <Ionicons name="time-outline" size={17} color={colors.primary} />
                         </View>
@@ -2447,6 +2447,12 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingLeft: 10,
     paddingRight: 5,
+  },
+  timeFieldValue: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 13.5,
+    paddingVertical: 0,
   },
   timePickerColumns: {
     flexDirection: 'row',
