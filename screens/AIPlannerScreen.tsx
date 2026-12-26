@@ -781,28 +781,6 @@ export const AIPlannerScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.routineChoiceGroup}>
-                  <Text style={[styles.prefLabel, { color: colors.text }]}>When do you prefer your personal time?</Text>
-                  <View style={styles.routineChoiceGrid}>
-                    {([
-                      ['before_work', 'Before work', 'sunny-outline'],
-                      ['flexible', 'Flexible', 'sparkles-outline'],
-                      ['after_work', 'After work', 'moon-outline'],
-                    ] as const).map(([value, label, icon]) => {
-                      const active = plannerPreferences.personalTimePreference === value;
-                      return (
-                        <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: active }}
-                          style={[styles.personalTimeChoice, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
-                          onPress={() => updatePlannerPreferences({ personalTimePreference: value })}>
-                          <Ionicons name={icon} size={19} color={active ? colors.onPrimary : colors.primary} />
-                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{label}</Text>
-                          {active ? <Ionicons name="checkmark-circle" size={14} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <View style={styles.routineChoiceGroup}>
                   <View style={styles.routineChoiceHeading}>
                     <Text style={[styles.prefLabel, { color: colors.text }]}>Daily free time</Text>
                     <Text style={[styles.summaryText, { color: colors.textMuted }]}>How much personal time do you need?</Text>
@@ -853,6 +831,28 @@ export const AIPlannerScreen: React.FC = () => {
                       </View>
                     </View>
                   ) : null}
+                </View>
+
+                <View style={styles.routineChoiceGroup}>
+                  <Text style={[styles.prefLabel, { color: colors.text }]}>When do you prefer your personal time?</Text>
+                  <View style={styles.routineChoiceGrid}>
+                    {([
+                      ['before_work', 'Before work', 'sunny-outline'],
+                      ['flexible', 'Flexible', 'sparkles-outline'],
+                      ['after_work', 'After work', 'moon-outline'],
+                    ] as const).map(([value, label, icon]) => {
+                      const active = plannerPreferences.personalTimePreference === value;
+                      return (
+                        <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.personalTimeChoice, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ personalTimePreference: value })}>
+                          <Ionicons name={icon} size={19} color={active ? colors.onPrimary : colors.primary} />
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{label}</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={14} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
 
                 <View style={styles.routineChoiceGroup}>
