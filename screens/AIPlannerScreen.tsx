@@ -469,12 +469,11 @@ export const AIPlannerScreen: React.FC = () => {
         <View style={[styles.dateHeader, isCompact && styles.dateHeaderCompact]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.dateTitle, { color: colors.text }]}>
-              {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : formatDateLong(selectedDate)}
+              {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : formatDateLong(selectedDate)}
             </Text>
             <View style={styles.statusMetaRow}>
               <Text style={[styles.dateSub, { color: colors.textMuted }]}>
-                {isCompact ? new Date(`${selectedDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }) : formatDateShort(selectedDate)} • {activePendingCount} active
-                task{activePendingCount === 1 ? '' : 's'}
+                {activePendingCount} active task{activePendingCount === 1 ? '' : 's'}
               </Text>
               {activePlan ? (
                 <View
@@ -920,7 +919,7 @@ export const AIPlannerScreen: React.FC = () => {
         />
         <ScrollView
           horizontal
-          showsHorizontalScrollIndicator={true}
+          showsHorizontalScrollIndicator={false}
           nestedScrollEnabled
           contentContainerStyle={styles.presetsRow}
         >
@@ -1079,7 +1078,7 @@ export const AIPlannerScreen: React.FC = () => {
             </View>
             {isGenerating ? (
               <View style={[styles.inlineStopControl, { backgroundColor: 'rgba(255,255,255,0.16)' }]}>
-                <Ionicons name="stop" size={16} color={colors.white} />
+                <Ionicons name="stop" size={16} color={colors.onPrimary} />
               </View>
             ) : null}
           </TouchableOpacity>
@@ -1437,15 +1436,6 @@ export const AIPlannerScreen: React.FC = () => {
                       {/* Content */}
                       <View style={styles.blockContent}>
                         <View style={styles.blockTitleRow}>
-                          {editMode && block.type !== 'prayer' ? (
-                            <DraggableScheduleHandle
-                              blockId={block.id}
-                              color={colors.textMuted}
-                              onDragStart={handleDragStart}
-                              onDragMove={handleDragMove}
-                              onDragEnd={handleDragEnd}
-                            />
-                          ) : null}
                           <TouchableOpacity
                             style={styles.blockTitleTouchable}
                             disabled={!linkedTask}
@@ -1470,6 +1460,15 @@ export const AIPlannerScreen: React.FC = () => {
                               {block.title}
                             </Text>
                           </TouchableOpacity>
+                          {editMode && block.type !== 'prayer' ? (
+                            <DraggableScheduleHandle
+                              blockId={block.id}
+                              color={colors.textMuted}
+                              onDragStart={handleDragStart}
+                              onDragMove={handleDragMove}
+                              onDragEnd={handleDragEnd}
+                            />
+                          ) : null}
                         </View>
 
                         <View style={styles.blockMetaRow}>
