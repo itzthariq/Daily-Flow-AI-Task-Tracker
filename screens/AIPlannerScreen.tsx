@@ -56,9 +56,27 @@ const INSTRUCTION_PRESETS = [
 
 const BREAK_PRESETS = [10, 15, 20, 30];
 
+const to12HourParts = (time: string) => {
+  const [rawHour = '07', rawMinute = '00'] = time.split(':');
+  const hour24 = Number(rawHour);
+  return { hour: String(hour24 % 12 || 12).padStart(2, '0'), minute: String(rawMinute).padStart(2, '0'), period: hour24 >= 12 ? 'PM' : 'AM' };
+};
+
+const to24HourTime = (hour: string, minute: string, period: 'AM' | 'PM') => {
+  const hour24 = (Number(hour) % 12) + (period === 'PM' ? 12 : 0);
+  return String(hour24).padStart(2, '0') + ':' + minute;
+};
+
+const formatTime12Hour = (time: string) => {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return time;
+  const parts = to12HourParts(time);
+  return parts.hour + ':' + parts.minute + ' ' + parts.period;
+};
+
 export const AIPlannerScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isCompact = width < 520;
+  const isWideForm = width >= 768;
   const {
     tasks,
     categories,
@@ -85,6 +103,9 @@ export const AIPlannerScreen: React.FC = () => {
   const [weekendExpanded, setWeekendExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
   const [pickerTimeInput, setPickerTimeInput] = useState('07:00');
+  const [pickerHour, setPickerHour] = useState('07');
+  const [pickerMinute, setPickerMinute] = useState('00');
+  const [pickerPeriod, setPickerPeriod] = useState<'AM' | 'PM'>('AM');
   const [instructions, setInstructions] = useState('');
   const [includePrayerTimes, setIncludePrayerTimes] = useState(false);
   const [prayerCity, setPrayerCity] = useState('');
@@ -149,15 +170,19 @@ export const AIPlannerScreen: React.FC = () => {
   );
 
   const openRoutineTimePicker = (value: string, weekend: boolean, field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime') => {
+    const parts = to12HourParts(value);
     setPickerTimeInput(value);
+    setPickerHour(parts.hour);
+    setPickerMinute(parts.minute);
+    setPickerPeriod(parts.period as 'AM' | 'PM');
     setTimePickerTarget({ weekend, field });
   };
 
   const applyRoutineTimePicker = () => {
     if (!timePickerTarget) return;
-    const value = pickerTimeInput.trim();
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-      showToast('Enter a valid time in 24-hour format, such as 07:30.');
+    const value = to24HourTime(pickerHour, pickerMinute, pickerPeriod);
+    if (Number(pickerHour) < 1 || Number(pickerHour) > 12 || Number(pickerMinute) > 59 || Number(pickerMinute) < 0) {
+      showToast('Enter a valid hour and minute.');
       return;
     }
     if (timePickerTarget.weekend) {
@@ -707,15 +732,15 @@ export const AIPlannerScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>4. Your weekday timings (24-hour HH:MM)</Text>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>4. Your weekday timings</Text>
                 <View style={styles.prefsGrid}>
                   {([
                     ['wakeUpTime', 'Wake-up', '07:00'],
                     ['bedTime', 'Bedtime', '23:00'],
-                    ['workStartTime', 'Work / study starts', '09:00'],
-                    ['workEndTime', 'Work / study ends', '18:00'],
-                    ['freeTimeStartTime', 'Protected free time starts', '19:00'],
-                    ['freeTimeEndTime', 'Protected free time ends', '21:00'],
+                    ['workStartTime', 'Work starts', '09:00'],
+                    ['workEndTime', 'Work ends', '18:00'],
+                    ['freeTimeStartTime', 'Free time starts', '19:00'],
+                    ['freeTimeEndTime', 'Free time ends', '21:00'],
                   ] as const).map(([field, label, placeholder]) => (
                     <View style={styles.prefField} key={field}>
                       <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
@@ -735,9 +760,9 @@ export const AIPlannerScreen: React.FC = () => {
                 <Text style={[styles.prefLabel, { color: colors.textMuted }]}>5. Breaks and personal time</Text>
                 <View style={styles.prefsGrid}>
                   {([
-                    ['freeTimeMinutes', 'Free time per day (min)', 0, 600],
-                    ['breakCount', 'Short breaks per day', 0, 10],
-                    ['lunchBreakMinutes', 'Lunch break (min)', 0, 180],
+                    ['freeTimeMinutes', 'Daily free time', 0, 600],
+                    ['breakCount', 'Daily short breaks', 0, 10],
+                    ['lunchBreakMinutes', 'Lunch duration', 0, 180],
                   ] as const).map(([field, label, min, max]) => (
                     <View style={styles.prefField} key={field}>
                       <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
