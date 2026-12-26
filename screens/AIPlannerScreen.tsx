@@ -64,7 +64,7 @@ const to12HourParts = (time: string) => {
 
 const to24HourTime = (hour: string, minute: string, period: 'AM' | 'PM') => {
   const hour24 = (Number(hour) % 12) + (period === 'PM' ? 12 : 0);
-  return String(hour24).padStart(2, '0') + ':' + minute;
+  return String(hour24).padStart(2, '0') + ':' + minute.padStart(2, '0');
 };
 
 const formatTime12Hour = (time: string) => {
@@ -102,7 +102,6 @@ export const AIPlannerScreen: React.FC = () => {
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
-  const [pickerTimeInput, setPickerTimeInput] = useState('07:00');
   const [pickerHour, setPickerHour] = useState('07');
   const [pickerMinute, setPickerMinute] = useState('00');
   const [pickerPeriod, setPickerPeriod] = useState<'AM' | 'PM'>('AM');
@@ -171,7 +170,6 @@ export const AIPlannerScreen: React.FC = () => {
 
   const openRoutineTimePicker = (value: string, weekend: boolean, field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime') => {
     const parts = to12HourParts(value);
-    setPickerTimeInput(value);
     setPickerHour(parts.hour);
     setPickerMinute(parts.minute);
     setPickerPeriod(parts.period as 'AM' | 'PM');
@@ -181,7 +179,7 @@ export const AIPlannerScreen: React.FC = () => {
   const applyRoutineTimePicker = () => {
     if (!timePickerTarget) return;
     const value = to24HourTime(pickerHour, pickerMinute, pickerPeriod);
-    if (Number(pickerHour) < 1 || Number(pickerHour) > 12 || Number(pickerMinute) > 59 || Number(pickerMinute) < 0) {
+    if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value) || !/^(?:[1-9]|1[0-2])$/.test(pickerHour) || !/^\\d{1,2}$/.test(pickerMinute) || Number(pickerMinute) > 59) {
       showToast('Enter a valid hour and minute.');
       return;
     }
@@ -807,18 +805,17 @@ export const AIPlannerScreen: React.FC = () => {
                       ['freeTimeStartTime', 'Free time starts', '15:00'],
                       ['freeTimeEndTime', 'Free time ends', '21:00'],
                     ] as const).map(([field, label, placeholder]) => (
-                      <View style={styles.prefField} key={field}>
-                        <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
-                        <View style={styles.timeInputRow}>
-                          <TextInput style={[styles.prefInput, styles.timeTextInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
-                            value={plannerPreferences.weekendRoutine[field]} placeholder={placeholder} maxLength={5}
-                            onChangeText={(value) => updatePlannerPreferences({ weekendRoutine: { ...plannerPreferences.weekendRoutine, [field]: value } })}
-                            placeholderTextColor={colors.textMuted} />
-                          <TouchableOpacity accessibilityLabel={`Pick weekend ${label} time`} style={[styles.timePickerButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                            onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
+                      <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                        <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
+                        <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
+                          accessibilityLabel={`Choose weekend ${label}, currently ${formatTime12Hour(plannerPreferences.weekendRoutine[field])}`}
+                          style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                          onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
+                          <Text style={[styles.prefInput, styles.timeTextInput, { color: colors.text }]}>{formatTime12Hour(plannerPreferences.weekendRoutine[field]) || placeholder}</Text>
+                          <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
                             <Ionicons name="time-outline" size={17} color={colors.primary} />
-                          </TouchableOpacity>
-                        </View>
+                          </View>
+                        </TouchableOpacity>
                       </View>
                     ))}
                   </View>
