@@ -318,9 +318,6 @@ export function normalizeAssistantResponse(
       if (typeof a.description === 'string' && a.description.trim()) {
         payload.description = a.description.trim();
       }
-      if (PRIORITY_OPTIONS.includes(a.priority as Priority)) {
-        payload.priority = a.priority as Priority;
-      }
       if (a.due_date != null) {
         if (typeof a.due_date !== 'string' || !isValidISODate(a.due_date)) continue;
         payload.due_date = a.due_date;
