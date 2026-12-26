@@ -58,7 +58,7 @@ const BREAK_PRESETS = [10, 15, 20, 30];
 
 export const AIPlannerScreen: React.FC = () => {
   const { width } = useWindowDimensions();
-  const isCompact = width < 420;
+  const isCompact = width < 520;
   const {
     tasks,
     categories,
@@ -567,16 +567,16 @@ export const AIPlannerScreen: React.FC = () => {
         </View>
 
         {/* Saved Plans Strip (for offline access to past approved plans) */}
-        {savedPlanDates.length > 0 ? (
+        {savedPlanDates.some((sp) => sp.date !== selectedDate) ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.savedStrip}
           >
             <Text style={[styles.savedLabel, { color: colors.textMuted }]}>
-              Saved:
+              Saved plans:
             </Text>
-            {savedPlanDates.map((sp) => {
+            {savedPlanDates.filter((sp) => sp.date !== selectedDate).map((sp) => {
               const active = sp.date === selectedDate;
               return (
                 <TouchableOpacity
