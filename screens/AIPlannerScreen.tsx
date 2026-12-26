@@ -996,14 +996,15 @@ export const AIPlannerScreen: React.FC = () => {
                       return hours * 60 + minutes;
                     };
                     const weekdayTimes = [plannerPreferences.wakeUpTime, plannerPreferences.bedTime, plannerPreferences.workStartTime, plannerPreferences.workEndTime];
-                    const weekendTimes = weekendExpanded ? Object.values(plannerPreferences.weekendRoutine).filter((value): value is string => typeof value === 'string' && value.includes(':')) : [];
-                    if (weekdayTimes.some((value) => !validTime(value)) || weekendTimes.some((value) => !validTime(value))) {
+                    const weekend = plannerPreferences.weekendRoutine;
+                    const weekendTimes = [weekend.wakeUpTime, weekend.bedTime,
+                      ...(plannerPreferences.weekendRoutineType !== 'rest' ? [weekend.workStartTime, weekend.workEndTime] : [])];
+                    if ([...weekdayTimes, ...weekendTimes].some((value) => !validTime(value))) {
                       showToast('Enter all times in 24-hour HH:MM format.', 'error');
                       return;
                     }
                     if (toMinutes(plannerPreferences.wakeUpTime) >= toMinutes(plannerPreferences.bedTime) ||
                         toMinutes(plannerPreferences.workStartTime) >= toMinutes(plannerPreferences.workEndTime) ||
-                        toMinutes(plannerPreferences.freeTimeStartTime) >= toMinutes(plannerPreferences.freeTimeEndTime) ||
                         toMinutes(plannerPreferences.workStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
                         toMinutes(plannerPreferences.workEndTime) > toMinutes(plannerPreferences.bedTime) ||
                         (plannerPreferences.freeTimeWindowEnabled &&
@@ -1019,23 +1020,18 @@ export const AIPlannerScreen: React.FC = () => {
                       showToast('Your work and protected free-time windows overlap.', 'error');
                       return;
                     }
-                    if (weekendExpanded) {
-                      const w = plannerPreferences.weekendRoutine;
-                      if (toMinutes(w.wakeUpTime) >= toMinutes(w.bedTime)) {
-                        showToast('Weekend bedtime must be later than wake-up time.', 'error');
-                        return;
-                      }
-                      if (plannerPreferences.weekendRoutineType !== 'rest' &&
-                          (toMinutes(w.workStartTime) >= toMinutes(w.workEndTime) ||
-                           toMinutes(w.workStartTime) < toMinutes(w.wakeUpTime) ||
-                           toMinutes(w.workEndTime) > toMinutes(w.bedTime))) {
-                        showToast('Check your weekend work hours.', 'error');
-                        return;
-                      }
-                      await updatePlannerPreferences({ weekendRoutineEnabled: true });
-                    } else {
-                      await updatePlannerPreferences({ weekendRoutineEnabled: false });
+                    if (toMinutes(weekend.wakeUpTime) >= toMinutes(weekend.bedTime)) {
+                      showToast('Weekend bedtime must be later than wake-up time.', 'error');
+                      return;
                     }
+                    if (plannerPreferences.weekendRoutineType !== 'rest' &&
+                        (toMinutes(weekend.workStartTime) >= toMinutes(weekend.workEndTime) ||
+                         toMinutes(weekend.workStartTime) < toMinutes(weekend.wakeUpTime) ||
+                         toMinutes(weekend.workEndTime) > toMinutes(weekend.bedTime))) {
+                      showToast('Check your weekend work hours.', 'error');
+                      return;
+                    }
+                    await updatePlannerPreferences({ weekendRoutineEnabled: true });
                     await updatePlannerPreferences({ onboardingCompleted: true, freeTimeWindowEnabled: false });
                     setPrefsOpen(false);
                     setRoutineStep(1);
