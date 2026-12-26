@@ -101,6 +101,7 @@ export const AIPlannerScreen: React.FC = () => {
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
   const [freeTimeWindowExpanded, setFreeTimeWindowExpanded] = useState(false);
+  const [freeTimeCustomExpanded, setFreeTimeCustomExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
   const [pickerHour, setPickerHour] = useState('07');
   const [pickerMinute, setPickerMinute] = useState('00');
@@ -791,7 +792,38 @@ export const AIPlannerScreen: React.FC = () => {
                         </TouchableOpacity>
                       );
                     })}
+                    <TouchableOpacity accessibilityRole="button"
+                      accessibilityState={{ selected: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) }}
+                      style={[styles.routineChoiceChip, { backgroundColor: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.primary : colors.surfaceMuted, borderColor: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.primary : colors.border }]}
+                      onPress={() => setFreeTimeCustomExpanded((value) => !value)}>
+                      <Text style={[styles.routineChoiceTitle, { color: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.onPrimary : colors.text }]}>Custom</Text>
+                      <Text style={[styles.routineChoiceSubtitle, { color: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.onPrimary : colors.textMuted }]}>
+                        {Math.floor(plannerPreferences.freeTimeMinutes / 60)}h{plannerPreferences.freeTimeMinutes % 60 ? ` ${plannerPreferences.freeTimeMinutes % 60}m` : ''}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
+                  {freeTimeCustomExpanded ? (
+                    <View style={[styles.customDurationRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                      <Text style={[styles.summaryText, { color: colors.textSecondary }]}>Custom duration</Text>
+                      <View style={styles.customDurationControls}>
+                        <TouchableOpacity accessibilityLabel="Decrease free time by 30 minutes"
+                          disabled={plannerPreferences.freeTimeMinutes <= 30}
+                          style={[styles.customDurationButton, { backgroundColor: colors.surface, opacity: plannerPreferences.freeTimeMinutes <= 30 ? 0.4 : 1 }]}
+                          onPress={() => updatePlannerPreferences({ freeTimeMinutes: Math.max(30, plannerPreferences.freeTimeMinutes - 30) })}>
+                          <Ionicons name="remove" size={18} color={colors.text} />
+                        </TouchableOpacity>
+                        <Text style={[styles.customDurationValue, { color: colors.text }]}>
+                          {Math.floor(plannerPreferences.freeTimeMinutes / 60)}h{plannerPreferences.freeTimeMinutes % 60 ? ` ${plannerPreferences.freeTimeMinutes % 60}m` : ''}
+                        </Text>
+                        <TouchableOpacity accessibilityLabel="Increase free time by 30 minutes"
+                          disabled={plannerPreferences.freeTimeMinutes >= 600}
+                          style={[styles.customDurationButton, { backgroundColor: colors.surface, opacity: plannerPreferences.freeTimeMinutes >= 600 ? 0.4 : 1 }]}
+                          onPress={() => updatePlannerPreferences({ freeTimeMinutes: Math.min(600, plannerPreferences.freeTimeMinutes + 30) })}>
+                          <Ionicons name="add" size={18} color={colors.text} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
                 </View>
 
                 <View style={styles.routineChoiceGroup}>
@@ -2429,6 +2461,34 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 4,
     right: 4,
+  },
+  customDurationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  customDurationControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  customDurationButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customDurationValue: {
+    minWidth: 48,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   optionalLabel: {
     fontSize: 10,
