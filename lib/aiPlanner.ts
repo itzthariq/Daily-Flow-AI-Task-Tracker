@@ -122,6 +122,7 @@ export function buildPlannerRequestPayload(
     freeTimeMinutes: preferences.freeTimeMinutes, breakCount: preferences.breakCount,
     breakMinutes: preferences.breakMinutes, lunchBreakMinutes: preferences.lunchBreakMinutes,
   };
+  const weekendHasWork = !useWeekendRoutine || preferences.weekendRoutineType !== 'rest';
   return { date: targetDate, timezone, preferences,
     day_routine: {
       wake_up_time: dayRoutine.wakeUpTime, bed_time: dayRoutine.bedTime,
@@ -129,8 +130,13 @@ export function buildPlannerRequestPayload(
       free_time_start: dayRoutine.freeTimeStartTime, free_time_end: dayRoutine.freeTimeEndTime,
       free_time_minutes: dayRoutine.freeTimeMinutes, break_count: dayRoutine.breakCount,
       break_duration_minutes: dayRoutine.breakMinutes, lunch_duration_minutes: dayRoutine.lunchBreakMinutes,
+      personal_time_preference: preferences.personalTimePreference,
+      weekend_routine_type: useWeekendRoutine ? preferences.weekendRoutineType : null,
+      has_work_schedule: weekendHasWork,
+      breaks_during_work_only: true,
+      keep_lunch_separate_from_short_breaks: true,
     },
-    is_workday: preferences.workDays.includes(dayOfWeek),
+    is_workday: preferences.workDays.includes(dayOfWeek) && weekendHasWork,
     prayer_preferences: prayerOptions && prayerOptions.enabled ? { enabled: true, city: prayerOptions.city || '', country: prayerOptions.country || '', block_duration_minutes: prayerOptions.durationMinutes || 15 } : { enabled: false },
     instructions: instructions.trim(), tasks: relevantTasks,
   };
