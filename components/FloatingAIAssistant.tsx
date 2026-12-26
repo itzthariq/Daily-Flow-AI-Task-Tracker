@@ -872,11 +872,13 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '500',
     marginTop: 1,
+    flexShrink: 1,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   newChatBtn: {
     flexDirection: 'row',
