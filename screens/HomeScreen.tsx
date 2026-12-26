@@ -314,7 +314,7 @@ export const HomeScreen: React.FC = () => {
                 <TouchableOpacity key={iso} style={styles.weekDay} onPress={() => setSelectedDate(iso)} activeOpacity={0.75} accessibilityRole="button" accessibilityState={{ selected: isSelected }}>
                   <Text style={[styles.weekLabel, { color: isSelected ? colors.primary : colors.textMuted }]}>{date.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 1)}</Text>
                   <View style={[styles.weekDateCircle, isSelected && { backgroundColor: colors.primary }, isToday && !isSelected && { borderWidth: 1.5, borderColor: colors.primary }]}>
-                    <Text style={[styles.weekDateText, { color: isSelected ? colors.white : isToday ? colors.primary : colors.text }]}>{date.getDate()}</Text>
+                    <Text style={[styles.weekDateText, { color: isSelected ? colors.onPrimary : isToday ? colors.primary : colors.text }]}>{date.getDate()}</Text>
                   </View>
                   <View style={[styles.weekDot, { backgroundColor: pendingCount > 0 ? colors.primary : 'transparent' }]} />
                 </TouchableOpacity>

@@ -256,7 +256,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
             </View>
             <View style={styles.contentArea}>
               {children}
-              {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
+              <FloatingAIAssistant />
             </View>
           </View>
         </View>
@@ -297,7 +297,7 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({
 
         <View style={styles.contentArea}>
           {children}
-          {activeRoute !== 'AIPlanner' ? <FloatingAIAssistant /> : null}
+          <FloatingAIAssistant />
         </View>
 
         <View style={[styles.floatingNavWrap, { paddingBottom: Math.max(8, insets.bottom + 4) }]} pointerEvents="box-none">

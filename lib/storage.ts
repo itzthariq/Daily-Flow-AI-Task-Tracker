@@ -490,6 +490,9 @@ export async function loadPlannerPreferences(): Promise<PlannerPreferences> {
     workDays: validDays.length ? validDays : defaults.workDays,
     freeTimeStartTime: validHHMM(obj.freeTimeStartTime, defaults.freeTimeStartTime),
     freeTimeEndTime: validHHMM(obj.freeTimeEndTime, defaults.freeTimeEndTime),
+    freeTimeWindowEnabled: obj.freeTimeWindowEnabled === true,
+    personalTimePreference: ['before_work', 'after_work', 'flexible'].includes(String(obj.personalTimePreference)) ? obj.personalTimePreference as PlannerPreferences['personalTimePreference'] : defaults.personalTimePreference,
+    weekendRoutineType: ['rest', 'light_work', 'custom_work'].includes(String(obj.weekendRoutineType)) ? obj.weekendRoutineType as PlannerPreferences['weekendRoutineType'] : defaults.weekendRoutineType,
     freeTimeMinutes: boundedNumber(obj.freeTimeMinutes, defaults.freeTimeMinutes, 0, 600),
     breakCount: boundedNumber(obj.breakCount, defaults.breakCount, 0, 10),
     lunchBreakMinutes: boundedNumber(

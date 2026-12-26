@@ -201,7 +201,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
                             fontWeight: '700',
                           },
                         isSelected && {
-                          color: colors.white,
+                          color: colors.onPrimary,
                           fontWeight: '700',
                         },
                       ]}

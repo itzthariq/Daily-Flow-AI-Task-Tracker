@@ -131,7 +131,7 @@ export const SettingsScreen: React.FC = () => {
 
   const permissionLabel =
     permissionInfo.status === 'web'
-      ? 'Web preview (active on Android/iOS)'
+      ? 'Web preview — reminders are unavailable in this browser'
       : permissionInfo.status === 'granted'
       ? 'Granted'
       : permissionInfo.permanentlyDenied

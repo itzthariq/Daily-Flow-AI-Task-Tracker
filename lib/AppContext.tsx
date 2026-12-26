@@ -1175,10 +1175,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             reminder_at: null,
           });
           return created.title === action.payload.title &&
-            created.category_id === action.payload.category_id &&
-            created.priority === action.payload.priority &&
-            created.due_date === action.payload.due_date &&
-            created.due_time === action.payload.due_time;
+            created.category_id === (action.payload.category_id ?? null) &&
+            created.priority === (action.payload.priority ?? 'Medium') &&
+            created.due_date === (action.payload.due_date ?? '') &&
+            created.due_time === (action.payload.due_time ?? '');
         }
 
         if (!action.task_id) return false;

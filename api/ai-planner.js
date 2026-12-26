@@ -153,6 +153,7 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
     if (item.type === 'break') {
       shortBreakCount += 1;
       if (shortBreakCount > constraints.breakCount || endMin - startMin !== constraints.breakDuration) return 'Short breaks do not match saved preferences.';
+      if (!constraints.hasWorkSchedule || startMin < constraints.workStart || endMin > constraints.workEnd) return 'Short breaks must occur during the configured work/study hours.';
     }
     if (item.type === 'meal') {
       lunchCount += 1;
@@ -333,17 +334,25 @@ module.exports = async function handler(req, res) {
   const dayRoutine = body.day_routine && typeof body.day_routine === 'object' ? body.day_routine : {};
   const wake = isValidTime(dayRoutine.wake_up_time) ? dayRoutine.wake_up_time : (isValidTime(prefs.wakeUpTime) ? prefs.wakeUpTime : '07:00');
   const bed = isValidTime(dayRoutine.bed_time) ? dayRoutine.bed_time : (isValidTime(prefs.bedTime) ? prefs.bedTime : '23:00');
+  const hasWorkSchedule = dayRoutine.has_work_schedule !== false;
   const workStart = isValidTime(dayRoutine.work_start_time) ? dayRoutine.work_start_time : '09:00';
   const workEnd = isValidTime(dayRoutine.work_end_time) ? dayRoutine.work_end_time : '18:00';
+  const freeWindowEnabled = dayRoutine.free_time_window_enabled === true;
   const freeStart = isValidTime(dayRoutine.free_time_start) ? dayRoutine.free_time_start : '19:00';
   const freeEnd = isValidTime(dayRoutine.free_time_end) ? dayRoutine.free_time_end : '21:00';
-  const breakCount = Number.isInteger(dayRoutine.break_count) ? Math.max(0, Math.min(10, dayRoutine.break_count)) : 3;
+  const personalTimePreference = ['before_work', 'after_work', 'flexible'].includes(dayRoutine.personal_time_preference) ? dayRoutine.personal_time_preference : 'flexible';
+  const weekendRoutineType = ['rest', 'light_work', 'custom_work'].includes(dayRoutine.weekend_routine_type) ? dayRoutine.weekend_routine_type : null;
+  const breakCount = hasWorkSchedule && Number.isInteger(dayRoutine.break_count) ? Math.max(0, Math.min(10, dayRoutine.break_count)) : 0;
   const breakDuration = Number.isInteger(dayRoutine.break_duration_minutes) ? Math.max(5, Math.min(60, dayRoutine.break_duration_minutes)) : 15;
   const lunchDuration = Number.isInteger(dayRoutine.lunch_duration_minutes) ? Math.max(0, Math.min(180, dayRoutine.lunch_duration_minutes)) : 45;
   const freeMinutes = Number.isInteger(dayRoutine.free_time_minutes) ? Math.max(0, Math.min(600, dayRoutine.free_time_minutes)) : 120;
   const dayStyle = ['focused', 'balanced', 'relaxed', 'productive'].includes(prefs.dayStyle) ? prefs.dayStyle : 'balanced';
   const routineType = ['office', 'freelancer', 'student', 'flexible'].includes(prefs.routineType) ? prefs.routineType : 'flexible';
-  if (timeToMinutes(wake) >= timeToMinutes(bed) || timeToMinutes(workStart) >= timeToMinutes(workEnd) || timeToMinutes(freeStart) >= timeToMinutes(freeEnd) || timeToMinutes(workStart) < timeToMinutes(wake) || timeToMinutes(workEnd) > timeToMinutes(bed) || timeToMinutes(freeStart) < timeToMinutes(wake) || timeToMinutes(freeEnd) > timeToMinutes(bed) || (timeToMinutes(workStart) < timeToMinutes(freeEnd) && timeToMinutes(freeStart) < timeToMinutes(workEnd))) { res.status(400).json({ error: 'Routine contains invalid or overnight time ranges. Please review your routine settings.' }); return; }
+  if (
+    timeToMinutes(wake) >= timeToMinutes(bed) ||
+    (hasWorkSchedule && (timeToMinutes(workStart) >= timeToMinutes(workEnd) || timeToMinutes(workStart) < timeToMinutes(wake) || timeToMinutes(workEnd) > timeToMinutes(bed))) ||
+    (freeWindowEnabled && (timeToMinutes(freeStart) >= timeToMinutes(freeEnd) || timeToMinutes(freeStart) < timeToMinutes(wake) || timeToMinutes(freeEnd) > timeToMinutes(bed) || (hasWorkSchedule && timeToMinutes(workStart) < timeToMinutes(freeEnd) && timeToMinutes(freeStart) < timeToMinutes(workEnd))))
+  ) { res.status(400).json({ error: 'Routine contains invalid or overnight time ranges. Please review your routine settings.' }); return; }
   const prayerOptions = body.prayer_preferences && typeof body.prayer_preferences === 'object' ? body.prayer_preferences : {};
   let prayerTimes = [];
   const prayerDuration = Number.isInteger(prayerOptions.block_duration_minutes) ? Math.max(5, Math.min(60, prayerOptions.block_duration_minutes)) : 15;
@@ -370,13 +379,13 @@ module.exports = async function handler(req, res) {
     '1. Strictly output valid JSON matching the schema. Use local 24-hour HH:mm times.',
     '2. No schedule blocks may overlap. duration_minutes must equal end_time minus start_time.',
     '3. Task task_id values must exactly match supplied active task IDs. Never schedule completed tasks or invent tasks or IDs.',
-    '4. Task blocks must stay between wake_up_time and bed_time and must never overlap protected free_time_start to free_time_end.',
-    '5. Work start/end are preferred focus hours. Use other awake time only if needed, never intruding on protected free time.',
+    '4. Task blocks must stay between wake_up_time and bed_time. Never overlap the protected free-time window when free_time_window_enabled is true.',
+    '5. When has_work_schedule is false, do not create assumed work sessions or work breaks; schedule only user tasks and personal activities. When true, work start/end are preferred focus hours.',
     '6. Respect workdays, routine type, day style and user instructions. Non-workdays should be lighter unless requested otherwise.',
     '7. Prioritize overdue, Urgent, High priority and nearest due dates/times. Due times are deadlines, not start times.',
     '8. Respect estimated durations; if missing, estimate conservatively and explain the estimate.',
-    '9. Add no more than break_count short breaks, each break_duration_minutes. Add at most one lunch block of lunch_duration_minutes. If a preference is zero, do not add that block.',
-    '10. Protect free_time_minutes and the preferred free-time window. Leave realistic buffer time; do not fill every minute.',
+    '9. Short breaks are work/study breaks only: place them inside the supplied work session, never in personal time, lunch, or outside work hours. Do not add short breaks when has_work_schedule is false. Lunch is a separate meal block and never counts as a short break. Add no more than break_count short breaks, each break_duration_minutes.',
+    '10. Protect the requested total free_time_minutes. Respect personal_time_preference: before_work means prioritize personal time before work, after_work means prioritize it after work, and flexible means distribute it naturally around tasks and commitments. Only treat free_time_start/free_time_end as a hard protected window when free_time_window_enabled is true. Leave realistic buffer time; do not fill every minute.',
     '11. If tasks do not fit, list them in unscheduled_tasks with a clear reason. Never move deadlines.',
     '12. If verified_prayer_times are present, add exactly five type=prayer blocks titled exactly Fajr, Dhuhr, Asr, Maghrib, and Isha. Use each exact supplied time and exact prayer_block_duration_minutes. Never infer or modify prayer times. These are calculated prayer start times, not mosque congregation times.',
     '13. If prayer timings are absent, do not add prayer blocks.',
@@ -389,7 +398,7 @@ module.exports = async function handler(req, res) {
     routine_type: routineType,
     day_style: dayStyle,
     is_workday: body.is_workday === true,
-    day_routine: { wake_up_time: wake, bed_time: bed, work_start_time: workStart, work_end_time: workEnd, free_time_start: freeStart, free_time_end: freeEnd, free_time_minutes: freeMinutes, break_count: breakCount, break_duration_minutes: breakDuration, lunch_duration_minutes: lunchDuration },
+    day_routine: { wake_up_time: wake, bed_time: bed, work_start_time: hasWorkSchedule ? workStart : null, work_end_time: hasWorkSchedule ? workEnd : null, has_work_schedule: hasWorkSchedule, free_time_window_enabled: freeWindowEnabled, free_time_start: freeWindowEnabled ? freeStart : null, free_time_end: freeWindowEnabled ? freeEnd : null, free_time_minutes: freeMinutes, personal_time_preference: personalTimePreference, weekend_routine_type: weekendRoutineType, break_count: breakCount, break_duration_minutes: breakDuration, lunch_duration_minutes: lunchDuration },
     verified_prayer_times: prayerTimes,
     prayer_block_duration_minutes: prayerDuration,
     additional_instructions: instructions || 'None',
@@ -468,7 +477,7 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      const validationErr = validateGeminiOutput(parsed, date, validTaskIds, { wake: timeToMinutes(wake), bed: timeToMinutes(bed), freeStart: timeToMinutes(freeStart), freeEnd: timeToMinutes(freeEnd), prayerTimes, prayerDuration, breakCount, breakDuration, lunchDuration });
+      const validationErr = validateGeminiOutput(parsed, date, validTaskIds, { wake: timeToMinutes(wake), bed: timeToMinutes(bed), freeStart: freeWindowEnabled ? timeToMinutes(freeStart) : timeToMinutes(bed), freeEnd: freeWindowEnabled ? timeToMinutes(freeEnd) : timeToMinutes(bed), prayerTimes, prayerDuration, breakCount, breakDuration, lunchDuration, hasWorkSchedule, workStart: timeToMinutes(workStart), workEnd: timeToMinutes(workEnd) });
       if (validationErr) {
         lastError = `AI output failed schedule validation: ${validationErr}`;
         lastStatus = 502;

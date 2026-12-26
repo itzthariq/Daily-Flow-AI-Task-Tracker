@@ -289,7 +289,7 @@ export const FloatingAIAssistant: React.FC = () => {
             styles.fabWrap,
             {
               right: isDesktop ? 24 : 16,
-              bottom: isDesktop ? 24 : 92,
+              bottom: isDesktop ? 24 : 16,
               transform: [{ scale: scaleAnim }],
             },
           ]}
@@ -372,20 +372,15 @@ export const FloatingAIAssistant: React.FC = () => {
                       { backgroundColor: colors.surfaceMuted },
                     ]}
                     onPress={handleNewChat}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start new chat"
+                    hitSlop={8}
                   >
                     <Ionicons
                       name="refresh-outline"
-                      size={14}
+                      size={17}
                       color={colors.textSecondary}
                     />
-                    <Text
-                      style={[
-                        styles.newChatText,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      New Chat
-                    </Text>
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity
@@ -872,11 +867,13 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '500',
     marginTop: 1,
+    flexShrink: 1,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   newChatBtn: {
     flexDirection: 'row',
