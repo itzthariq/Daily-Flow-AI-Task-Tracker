@@ -16,6 +16,7 @@ import { generateId, getTodayISO, getWeekDates, isTaskOverdue } from './dateUtil
 import { checkIsOnline } from './aiPlanner';
 
 export const ASSISTANT_SUGGESTED_PROMPTS = [
+  'Create a task',
   'What should I focus on today?',
   'Analyse my pending tasks.',
   'Help me organise my workload.',
