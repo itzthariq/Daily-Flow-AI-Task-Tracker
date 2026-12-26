@@ -29,7 +29,7 @@ export const DraggableScheduleHandle: React.FC<DraggableScheduleHandleProps> = (
 
   const pan = usePanGesture({
     enabled: !disabled,
-    activateAfterLongPress: 180,
+    activateAfterLongPress: 250,
     runOnJS: true,
     onActivate: () => {
       scale.value = withSpring(1.12);
