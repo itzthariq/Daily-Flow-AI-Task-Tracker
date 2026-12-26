@@ -765,7 +765,7 @@ export const AIPlannerScreen: React.FC = () => {
                     ['breakCount', 'Daily short breaks', 0, 10],
                     ['lunchBreakMinutes', 'Lunch duration', 0, 180],
                   ] as const).map(([field, label, min, max]) => (
-                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
                       <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
                       <TextInput style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
                         value={String(plannerPreferences[field])} keyboardType="number-pad"
@@ -805,13 +805,13 @@ export const AIPlannerScreen: React.FC = () => {
                       ['freeTimeStartTime', 'Free time starts', '15:00'],
                       ['freeTimeEndTime', 'Free time ends', '21:00'],
                     ] as const).map(([field, label, placeholder]) => (
-                      <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                      <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
                         <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
                         <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
                           accessibilityLabel={`Choose weekend ${label}, currently ${formatTime12Hour(plannerPreferences.weekendRoutine[field])}`}
                           style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
                           onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
-                          <Text style={[styles.prefInput, styles.timeTextInput, { color: colors.text }]}>{formatTime12Hour(plannerPreferences.weekendRoutine[field]) || placeholder}</Text>
+                          <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences.weekendRoutine[field]) || placeholder}</Text>
                           <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
                             <Ionicons name="time-outline" size={17} color={colors.primary} />
                           </View>
