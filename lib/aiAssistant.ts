@@ -15,6 +15,17 @@ import {
 import { generateId, getTodayISO, getWeekDates, isTaskOverdue } from './dateUtils';
 import { checkIsOnline } from './aiPlanner';
 
+function isValidISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isValidTime(value: string): boolean {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 export const ASSISTANT_SUGGESTED_PROMPTS = [
   'Create a task',
   'What should I focus on today?',
@@ -252,8 +263,14 @@ export function normalizeAssistantResponse(
       const newTitle = typeof a.new_title === 'string' ? a.new_title.trim() : '';
       if (!newTitle || newTitle.length > 160) continue;
       payload.new_title = newTitle;
-      if (typeof a.due_date === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(a.due_date)) payload.due_date = a.due_date;
-      if (typeof a.due_time === 'string' && /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(a.due_time)) payload.due_time = a.due_time;
+      if (a.due_date != null) {
+        if (typeof a.due_date !== 'string' || !isValidISODate(a.due_date)) continue;
+        payload.due_date = a.due_date;
+      }
+      if (a.due_time != null) {
+        if (typeof a.due_time !== 'string' || !isValidTime(a.due_time)) continue;
+        payload.due_time = a.due_time;
+      }
       if (PRIORITY_OPTIONS.includes(a.priority as Priority)) payload.priority = a.priority as Priority;
     } else if (actionType === 'update_priority') {
       if (!PRIORITY_OPTIONS.includes(a.priority as Priority)) continue;
@@ -293,24 +310,23 @@ export function normalizeAssistantResponse(
         typeof a.task_title === 'string' ? a.task_title.trim() : '';
       if (!tTitle) continue;
       payload.title = tTitle;
-      if (typeof a.category_id !== 'string' || !categoryIds.has(a.category_id)) continue;
-      payload.category_id = a.category_id;
+      if (a.category_id != null) {
+        if (typeof a.category_id !== 'string' || !categoryIds.has(a.category_id)) continue;
+        payload.category_id = a.category_id;
+      }
+      payload.priority = PRIORITY_OPTIONS.includes(a.priority as Priority) ? (a.priority as Priority) : 'Medium';
       if (typeof a.description === 'string' && a.description.trim()) {
         payload.description = a.description.trim();
       }
       if (PRIORITY_OPTIONS.includes(a.priority as Priority)) {
         payload.priority = a.priority as Priority;
       }
-      if (
-        typeof a.due_date === 'string' &&
-        /^\d{4}-\d{2}-\d{2}$/.test(a.due_date)
-      ) {
+      if (a.due_date != null) {
+        if (typeof a.due_date !== 'string' || !isValidISODate(a.due_date)) continue;
         payload.due_date = a.due_date;
       }
-      if (
-        typeof a.due_time === 'string' &&
-        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.due_time)
-      ) {
+      if (a.due_time != null) {
+        if (typeof a.due_time !== 'string' || !isValidTime(a.due_time)) continue;
         payload.due_time = a.due_time;
       }
       if (
