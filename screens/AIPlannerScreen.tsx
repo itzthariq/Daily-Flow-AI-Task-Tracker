@@ -179,7 +179,7 @@ export const AIPlannerScreen: React.FC = () => {
   const applyRoutineTimePicker = () => {
     if (!timePickerTarget) return;
     const value = to24HourTime(pickerHour, pickerMinute, pickerPeriod);
-    if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value) || !/^(?:[1-9]|1[0-2])$/.test(pickerHour) || !/^\\d{1,2}$/.test(pickerMinute) || Number(pickerMinute) > 59) {
+    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) || !/^(?:[1-9]|1[0-2])$/.test(pickerHour) || !/^\d{1,2}$/.test(pickerMinute) || Number(pickerMinute) > 59) {
       showToast('Enter a valid hour and minute.');
       return;
     }
