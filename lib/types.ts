@@ -256,6 +256,7 @@ export interface PlannerDayRoutine {
   workEndTime: string;
   freeTimeStartTime: string;
   freeTimeEndTime: string;
+  freeTimeWindowEnabled?: boolean;
   freeTimeMinutes: number;
   breakCount: number;
   breakMinutes: number;
@@ -278,6 +279,7 @@ export interface PlannerPreferences {
   workDays: number[]; // 0 = Sunday ... 6 = Saturday
   freeTimeStartTime: string;
   freeTimeEndTime: string;
+  freeTimeWindowEnabled: boolean;
   freeTimeMinutes: number;
   breakCount: number;
   lunchBreakMinutes: number;
@@ -301,6 +303,7 @@ export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   workDays: [1, 2, 3, 4, 5],
   freeTimeStartTime: '19:00',
   freeTimeEndTime: '21:00',
+  freeTimeWindowEnabled: false,
   freeTimeMinutes: 120,
   breakCount: 3,
   lunchBreakMinutes: 45,
