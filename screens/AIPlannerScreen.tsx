@@ -920,7 +920,8 @@ export const AIPlannerScreen: React.FC = () => {
         />
         <ScrollView
           horizontal
-          showsHorizontalScrollIndicator={false}
+          showsHorizontalScrollIndicator={true}
+          nestedScrollEnabled
           contentContainerStyle={styles.presetsRow}
         >
           {INSTRUCTION_PRESETS.map((preset) => (
@@ -2068,7 +2069,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
     paddingTop: 4,
-    paddingBottom: 120,
+    paddingBottom: 160,
     gap: 12,
   },
   card: {
@@ -2084,10 +2085,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dateHeaderCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'flex-start',
+    gap: 10,
   },
   dateTitle: {
     fontSize: 16,
@@ -2121,10 +2122,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dateNavCompact: {
-    width: 'auto',
+    width: '100%',
     flexShrink: 0,
-    justifyContent: 'flex-end',
-    gap: 4,
+    justifyContent: 'flex-start',
+    gap: 6,
   },
   iconNavBtn: {
     width: 30,
