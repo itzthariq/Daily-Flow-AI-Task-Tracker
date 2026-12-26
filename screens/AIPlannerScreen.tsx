@@ -742,17 +742,20 @@ export const AIPlannerScreen: React.FC = () => {
                     ['freeTimeStartTime', 'Free time starts', '19:00'],
                     ['freeTimeEndTime', 'Free time ends', '21:00'],
                   ] as const).map(([field, label, placeholder]) => (
-                    <View style={styles.prefField} key={field}>
-                      <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
-                      <View style={styles.timeInputRow}>
-                        <TextInput style={[styles.prefInput, styles.timeTextInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
-                          value={plannerPreferences[field]} onChangeText={(value) => updatePlannerPreferences({ [field]: value })}
-                          placeholder={placeholder} placeholderTextColor={colors.textMuted} maxLength={5} />
-                        <TouchableOpacity accessibilityLabel={`Pick ${label} time`} style={[styles.timePickerButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                          onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}>
+                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                      <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Choose ${label}, currently ${formatTime12Hour(plannerPreferences[field])}`}
+                        style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                        onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}
+                      >
+                        <Text style={[styles.prefInput, styles.timeTextInput, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
+                        <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
                           <Ionicons name="time-outline" size={17} color={colors.primary} />
-                        </TouchableOpacity>
-                      </View>
+                        </View>
+                      </TouchableOpacity>
                     </View>
                   ))}
                 </View>
@@ -764,8 +767,8 @@ export const AIPlannerScreen: React.FC = () => {
                     ['breakCount', 'Daily short breaks', 0, 10],
                     ['lunchBreakMinutes', 'Lunch duration', 0, 180],
                   ] as const).map(([field, label, min, max]) => (
-                    <View style={styles.prefField} key={field}>
-                      <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
+                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '48%' }]} key={field}>
+                      <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
                       <TextInput style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
                         value={String(plannerPreferences[field])} keyboardType="number-pad"
                         onChangeText={(value) => {
@@ -2014,28 +2017,51 @@ export const AIPlannerScreen: React.FC = () => {
                 <Ionicons name="close" size={22} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
-            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Type a time directly or choose a common time below. Use 24-hour format.</Text>
-            <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Time (HH:mm)</Text>
-            <TextInput
-              style={[styles.timeEntryInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.primaryBorder, color: colors.text }]}
-              value={pickerTimeInput}
-              onChangeText={(value) => setPickerTimeInput(value.replace(/[^0-9:]/g, '').slice(0, 5))}
-              placeholder="07:30"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="numbers-and-punctuation"
-              maxLength={5}
-              selectTextOnFocus
-            />
+            <Text style={[styles.summaryText, { color: colors.textMuted }]}>Select an hour, minute and AM/PM.</Text>
+            <View style={styles.timePickerColumns}>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>HOUR</Text>
+                <TextInput accessibilityLabel="Hour" style={[styles.timePickerNumber, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                  value={pickerHour} onChangeText={(value) => setPickerHour(value.replace(/[^0-9]/g, '').slice(0, 2))}
+                  keyboardType="number-pad" maxLength={2} selectTextOnFocus />
+              </View>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>MINUTES</Text>
+                <TextInput accessibilityLabel="Minutes" style={[styles.timePickerNumber, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
+                  value={pickerMinute} onChangeText={(value) => setPickerMinute(value.replace(/[^0-9]/g, '').slice(0, 2))}
+                  keyboardType="number-pad" maxLength={2} selectTextOnFocus />
+              </View>
+              <View style={styles.timePickerColumn}>
+                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>PERIOD</Text>
+                <View style={[styles.periodToggle, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                  {(['AM', 'PM'] as const).map((period) => (
+                    <TouchableOpacity key={period} accessibilityRole="button" accessibilityState={{ selected: pickerPeriod === period }}
+                      style={[styles.periodOption, pickerPeriod === period && { backgroundColor: colors.primary }]}
+                      onPress={() => setPickerPeriod(period)}>
+                      <Text style={[styles.breakChipText, { color: pickerPeriod === period ? colors.onPrimary : colors.textSecondary }]}>{period}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
             <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Quick select</Text>
             <View style={styles.breakPrefRow}>
-              {['06:00', '07:00', '08:00', '09:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00', '21:00'].map((time) => (
-                <TouchableOpacity key={time} style={[styles.breakChip, {
-                  backgroundColor: pickerTimeInput === time ? colors.primaryLight : colors.surfaceMuted,
-                  borderColor: pickerTimeInput === time ? colors.primaryBorder : colors.border,
-                }]} onPress={() => setPickerTimeInput(time)}>
-                  <Text style={[styles.breakChipText, { color: pickerTimeInput === time ? colors.primary : colors.textSecondary }]}>{time}</Text>
-                </TouchableOpacity>
-              ))}
+              {['06:00', '07:00', '09:00', '12:00', '17:00', '21:00'].map((time) => {
+                const parts = to12HourParts(time);
+                const active = pickerHour === parts.hour && pickerMinute === parts.minute && pickerPeriod === parts.period;
+                return (
+                  <TouchableOpacity key={time} style={[styles.breakChip, {
+                    backgroundColor: active ? colors.primaryLight : colors.surfaceMuted,
+                    borderColor: active ? colors.primaryBorder : colors.border,
+                  }]} onPress={() => {
+                    setPickerHour(parts.hour);
+                    setPickerMinute(parts.minute);
+                    setPickerPeriod(parts.period as 'AM' | 'PM');
+                  }}>
+                    <Text style={[styles.breakChipText, { color: active ? colors.primary : colors.textSecondary }]}>{formatTime12Hour(time)}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
             <View style={styles.modalActions}>
               <TouchableOpacity style={[styles.modalCancel, { borderColor: colors.border }]} onPress={() => setTimePickerTarget(null)}>
