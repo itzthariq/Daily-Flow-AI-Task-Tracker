@@ -976,7 +976,7 @@ export const AIPlannerScreen: React.FC = () => {
                 ) : null}
 
                 <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-                  <Text style={[styles.prefLabel, { color: colors.text }]}>Your routine summary</Text>
+                  <Text style={[styles.prefLabel, { color: colors.text }]}>Your weekday routine summary</Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
                     Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Personal time {formatDurationHours(plannerPreferences.freeTimeMinutes)} · {plannerPreferences.personalTimePreference.replace('_', ' ')}
                   </Text>
@@ -1057,7 +1057,7 @@ export const AIPlannerScreen: React.FC = () => {
             <View style={styles.prefsToggleLeft}>
               <Ionicons name="time-outline" size={15} color={colors.textSecondary} />
               <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>
-                Edit daily routine · {plannerPreferences.dayStyle} · {plannerPreferences.breakCount} breaks
+                Edit routine · {plannerPreferences.dayStyle} · {plannerPreferences.breakCount} work breaks
               </Text>
             </View>
             <Ionicons name={prefsOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
