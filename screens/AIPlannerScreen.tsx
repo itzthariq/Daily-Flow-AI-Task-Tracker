@@ -2084,10 +2084,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dateHeaderCompact: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    justifyContent: 'flex-start',
-    gap: 10,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   dateTitle: {
     fontSize: 16,
@@ -2121,10 +2121,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dateNavCompact: {
-    width: '100%',
+    width: 'auto',
     flexShrink: 0,
-    justifyContent: 'flex-start',
-    gap: 6,
+    justifyContent: 'flex-end',
+    gap: 5,
   },
   iconNavBtn: {
     width: 30,
