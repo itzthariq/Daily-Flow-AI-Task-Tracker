@@ -153,6 +153,7 @@ function validateGeminiOutput(parsed, targetDate, validTaskIds, constraints = {}
     if (item.type === 'break') {
       shortBreakCount += 1;
       if (shortBreakCount > constraints.breakCount || endMin - startMin !== constraints.breakDuration) return 'Short breaks do not match saved preferences.';
+      if (!constraints.hasWorkSchedule || startMin < constraints.workStart || endMin > constraints.workEnd) return 'Short breaks must occur during the configured work/study hours.';
     }
     if (item.type === 'meal') {
       lunchCount += 1;
