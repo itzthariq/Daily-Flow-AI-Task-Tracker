@@ -289,7 +289,7 @@ export const FloatingAIAssistant: React.FC = () => {
             styles.fabWrap,
             {
               right: isDesktop ? 24 : 16,
-              bottom: isDesktop ? 24 : 92,
+              bottom: isDesktop ? 24 : 16,
               transform: [{ scale: scaleAnim }],
             },
           ]}
