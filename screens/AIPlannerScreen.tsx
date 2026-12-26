@@ -2268,9 +2268,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   prefField: {
-    flex: 1,
-    minWidth: 110,
+    flexGrow: 0,
+    flexShrink: 0,
+    minWidth: 0,
     gap: 4,
+  },
+  prefFieldLabel: {
+    minHeight: 30,
+    lineHeight: 15,
   },
   prefLabel: {
     fontSize: 11.5,
@@ -2438,6 +2443,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  timeFieldButton: {
+    minHeight: 40,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingLeft: 10,
+    paddingRight: 5,
+  },
+  timePickerColumns: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+  },
+  timePickerColumn: {
+    flex: 1,
+    gap: 6,
+  },
+  timePickerNumber: {
+    minHeight: 58,
+    borderWidth: 1,
+    borderRadius: 12,
+    fontSize: 25,
+    fontWeight: '800',
+    textAlign: 'center',
+    paddingHorizontal: 4,
+  },
+  periodToggle: {
+    minHeight: 58,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 4,
+    justifyContent: 'center',
+    gap: 3,
+  },
+  periodOption: {
+    flex: 1,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   timeTextInput: {
     flex: 1,
