@@ -1591,13 +1591,6 @@ export const AIPlannerScreen: React.FC = () => {
                                 Duration
                               </Text>
                             </TouchableOpacity>
-                            <DraggableScheduleHandle
-                              blockId={block.id}
-                              color={colors.textMuted}
-                              onDragStart={handleDragStart}
-                              onDragMove={handleDragMove}
-                              onDragEnd={handleDragEnd}
-                            />
                             <TouchableOpacity
                               style={[
                                 styles.editChip,
