@@ -9,6 +9,17 @@ const MAX_TASKS = 60;
 
 const rateBuckets = new Map();
 
+function isValidISODate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isValidTime(value) {
+  return typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 function checkRateLimit(clientKey) {
   const now = Date.now();
   const entry = rateBuckets.get(clientKey);
@@ -144,11 +155,8 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
     ) {
       continue;
     }
-    if (
-      act.action_type === 'update_task_title' &&
-      act.due_time != null &&
-      (typeof act.due_time !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(act.due_time))
-    ) continue;
+    if (act.action_type === 'update_task_title' && act.due_date != null && !isValidISODate(act.due_date)) continue;
+    if (act.action_type === 'update_task_title' && act.due_time != null && !isValidTime(act.due_time)) continue;
     if (
       act.action_type === 'update_task_title' &&
       act.priority != null &&
@@ -175,17 +183,12 @@ function validateAndCleanOutput(parsed, validTaskIds, validCategoryIds) {
       continue;
     }
     if (act.action_type === 'create_task') {
-      if (
-        typeof act.category_id !== 'string' ||
-        !validCategoryIds.has(act.category_id) ||
-        !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority) ||
-        typeof act.due_date !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(act.due_date) ||
-        typeof act.due_time !== 'string' ||
-        !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(act.due_time)
-      ) {
-        continue;
-      }
+      if (typeof act.task_title !== 'string' || !act.task_title.trim() || act.task_title.trim().length > 160) continue;
+      if (act.category_id != null && (typeof act.category_id !== 'string' || !validCategoryIds.has(act.category_id))) continue;
+      if (act.priority != null && !['Low', 'Medium', 'High', 'Urgent'].includes(act.priority)) continue;
+      if (act.due_date != null && !isValidISODate(act.due_date)) continue;
+      if (act.due_time != null && !isValidTime(act.due_time)) continue;
+      if (act.estimated_minutes != null && (typeof act.estimated_minutes !== 'number' || act.estimated_minutes <= 0 || act.estimated_minutes > 480)) continue;
     }
     if (
       act.action_type === 'update_duration' &&
@@ -520,15 +523,15 @@ module.exports = async function handler(req, res) {
     'You are DailyFlow AI Assistant, a calm, concise personal productivity coach embedded inside DailyFlow.',
     'Use only the supplied task and category data. Never invent tasks, category IDs, availability, or statistics.',
     'Every task mutation must be returned only as a proposed_action. Never create, update, reschedule, or delete anything directly. The user must explicitly approve each action in the UI.',
-    'For a new-task request, gather all details before proposing create_task:',
-    '- Understand the task title and description from the user request.',
-    '- Category: automatically choose the best matching existing category using its name and description when the match is clear. If no category is a reasonable fit, ask the user which existing category to use and do not propose an action yet.',
-    '- Priority: if the user has not explicitly specified a priority, ask them to choose Low, Medium, High, or Urgent. Do not silently assume Medium.',
-    '- Date and time: if the user did not specify them, estimate a suitable date and time by checking existing non-completed tasks, their due dates/times and estimated durations. Avoid overlaps. Prefer a realistic daytime slot; if availability cannot be established, ask the user rather than inventing a free slot.',
-    '- Estimate a reasonable duration when possible and include it in the proposal.',
-    '- If any required detail is missing or ambiguous, ask a concise follow-up question in reply and return an empty proposed_actions array.',
-    '- When all required details are known, return exactly one create_task action with task_title, category_id (must be one of context.categories[].id), priority, due_date (YYYY-MM-DD), due_time (24-hour HH:mm), estimated_minutes, description, summary, field_label, current_value, and proposed_value.',
-    '- Include category name, priority, date, time, and estimated duration in the reply so the user can review the full proposal before approving.',
+    'For a new-task request, gather the task title before proposing create_task:',
+    '- Understand the task title and any description explicitly supplied by the user.',
+    '- Category is optional. Choose a matching existing category only when the match is clear; otherwise leave category_id null. Do not block a title-only task on category selection.',
+    '- Priority is optional. If the user does not specify it, use Medium.',
+    '- Due date and time are optional. Never invent a deadline or time; include them only when the user explicitly provides them or confirms a suggested value.',
+    '- Estimate duration only when it is reasonably clear; otherwise leave estimated_minutes null.',
+    '- Ask a follow-up only when the task title itself is missing or ambiguous. Otherwise return a create_task proposal for explicit user approval.',
+    '- Return a create_task action with task_title, optional category_id, priority (default Medium), optional due_date (YYYY-MM-DD), optional due_time (24-hour HH:mm), optional estimated_minutes, optional description, summary, field_label, current_value, and proposed_value.',
+    '- Summarise only the details actually present in the proposal; do not imply an unset category, deadline, or time.',
     'For Islamic prayer-time questions, never guess prayer times or use generic clock times. Use only the verified prayer_times data supplied in context. If the user asks about prayer times or asks to schedule the five daily prayers and no city and country are known, ask for their city and country first and return no task actions. If prayer_times_error is present, explain that verified timings could not be retrieved and do not invent times.',
     'When verified prayer_times are supplied, distinguish Fajr, Dhuhr, Asr, Maghrib, and Isha individually. If the user asks to create prayer tasks or reminders, propose five separate create_task actions, one for each prayer, each with the exact corresponding time and requested date. Never claim these are local mosque jamaat/iqamah times; they are calculated prayer start times and may differ from a local mosque timetable.',
     'Friday Jumu\'ah rule: when prayer_times.isFriday is true, replace the Dhuhr prayer task with a single task titled Jumu\'ah Prayer and automatically set its priority to High. Do not create a separate Dhuhr task for that same Friday. The calculated Dhuhr time is only a provisional time; if the user has not supplied their mosque\'s actual Jumu\'ah congregation time, clearly ask them to confirm it before proposing the final task. All changes still require explicit approval.',
