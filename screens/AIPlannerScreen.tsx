@@ -73,6 +73,14 @@ const formatTime12Hour = (time: string) => {
   return parts.hour + ':' + parts.minute + ' ' + parts.period;
 };
 
+const formatDurationHours = (minutes: number) => {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${minutes} min`;
+  if (!remainder) return `${hours} hour${hours === 1 ? '' : 's'}`;
+  return `${hours}h ${remainder}m`;
+};
+
 export const AIPlannerScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isCompact = width < 520;
@@ -798,7 +806,7 @@ export const AIPlannerScreen: React.FC = () => {
                       onPress={() => setFreeTimeCustomExpanded((value) => !value)}>
                       <Text style={[styles.routineChoiceTitle, { color: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.onPrimary : colors.text }]}>Custom</Text>
                       <Text style={[styles.routineChoiceSubtitle, { color: ![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? colors.onPrimary : colors.textMuted }]}>
-                        {Math.floor(plannerPreferences.freeTimeMinutes / 60)}h{plannerPreferences.freeTimeMinutes % 60 ? ` ${plannerPreferences.freeTimeMinutes % 60}m` : ''}
+                        {![60, 120, 180, 240].includes(plannerPreferences.freeTimeMinutes) ? formatDurationHours(plannerPreferences.freeTimeMinutes) : 'Set your own'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -813,7 +821,7 @@ export const AIPlannerScreen: React.FC = () => {
                           <Ionicons name="remove" size={18} color={colors.text} />
                         </TouchableOpacity>
                         <Text style={[styles.customDurationValue, { color: colors.text }]}>
-                          {Math.floor(plannerPreferences.freeTimeMinutes / 60)}h{plannerPreferences.freeTimeMinutes % 60 ? ` ${plannerPreferences.freeTimeMinutes % 60}m` : ''}
+                          {formatDurationHours(plannerPreferences.freeTimeMinutes)}
                         </Text>
                         <TouchableOpacity accessibilityLabel="Increase free time by 30 minutes"
                           disabled={plannerPreferences.freeTimeMinutes >= 600}
@@ -952,7 +960,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                   <Text style={[styles.prefLabel, { color: colors.text }]}>Your routine summary</Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
-                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Free time {plannerPreferences.freeTimeMinutes / 60}h
+                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Free time {formatDurationHours(plannerPreferences.freeTimeMinutes)}
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
                     {plannerPreferences.breakCount} short breaks × {plannerPreferences.breakMinutes} min · Lunch {plannerPreferences.lunchBreakMinutes} min · {plannerPreferences.dayStyle}
