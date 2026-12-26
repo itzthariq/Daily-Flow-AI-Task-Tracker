@@ -470,7 +470,15 @@ export const FloatingAIAssistant: React.FC = () => {
                         style={[
                           styles.bubble,
                           isUser
-                            ? { backgroundColor: colors.primary }
+                            ? {
+                                backgroundColor: colors.isDark
+                                  ? colors.surfaceMuted
+                                  : colors.primary,
+                                borderWidth: colors.isDark ? 1 : 0,
+                                borderColor: colors.isDark
+                                  ? colors.border
+                                  : 'transparent',
+                              }
                             : msg.isError
                             ? {
                                 backgroundColor: colors.dangerLight,
@@ -489,7 +497,9 @@ export const FloatingAIAssistant: React.FC = () => {
                             styles.bubbleText,
                             {
                               color: isUser
-                                ? colors.onPrimary
+                                ? colors.isDark
+                                  ? colors.text
+                                  : colors.onPrimary
                                 : msg.isError
                                 ? colors.danger
                                 : colors.text,

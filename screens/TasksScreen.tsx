@@ -252,9 +252,15 @@ export const TasksScreen: React.FC = () => {
                   styles.segTab,
                   {
                     backgroundColor: active
-                      ? colors.primary
+                      ? colors.isDark
+                        ? colors.primaryLight
+                        : colors.primary
                       : colors.solidSurface,
-                    borderColor: active ? colors.primary : colors.border,
+                    borderColor: active
+                      ? colors.isDark
+                        ? colors.primaryBorder
+                        : colors.primary
+                      : colors.border,
                   },
                 ]}
                 onPress={() => setQuickTab(item.id)}
@@ -263,7 +269,13 @@ export const TasksScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segTabText,
-                    { color: active ? colors.onPrimary : colors.textSecondary },
+                    {
+                      color: active
+                        ? colors.isDark
+                          ? colors.primary
+                          : colors.onPrimary
+                        : colors.textSecondary,
+                    },
                   ]}
                 >
                   {item.label}
@@ -271,7 +283,13 @@ export const TasksScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.segCount,
-                    { color: active ? colors.onPrimary : colors.textMuted },
+                    {
+                      color: active
+                        ? colors.isDark
+                          ? colors.primary
+                          : colors.onPrimary
+                        : colors.textMuted,
+                    },
                   ]}
                 >
                   {item.count}
