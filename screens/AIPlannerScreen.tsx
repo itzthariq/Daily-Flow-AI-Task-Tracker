@@ -1060,7 +1060,7 @@ export const AIPlannerScreen: React.FC = () => {
             style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]}
             onPress={() => {
               setRoutineStep(1);
-              setWeekendExpanded(plannerPreferences.weekendRoutineEnabled);
+              setWeekendExpanded(false);
               setPrefsOpen((value) => !value);
             }}
           >
