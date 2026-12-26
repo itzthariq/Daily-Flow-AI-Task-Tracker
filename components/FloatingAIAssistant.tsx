@@ -372,20 +372,15 @@ export const FloatingAIAssistant: React.FC = () => {
                       { backgroundColor: colors.surfaceMuted },
                     ]}
                     onPress={handleNewChat}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start new chat"
+                    hitSlop={8}
                   >
                     <Ionicons
                       name="refresh-outline"
-                      size={14}
+                      size={17}
                       color={colors.textSecondary}
                     />
-                    <Text
-                      style={[
-                        styles.newChatText,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      New Chat
-                    </Text>
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity
