@@ -379,7 +379,7 @@ module.exports = async function handler(req, res) {
     '1. Strictly output valid JSON matching the schema. Use local 24-hour HH:mm times.',
     '2. No schedule blocks may overlap. duration_minutes must equal end_time minus start_time.',
     '3. Task task_id values must exactly match supplied active task IDs. Never schedule completed tasks or invent tasks or IDs.',
-    '4. Task blocks must stay between wake_up_time and bed_time and must never overlap protected free_time_start to free_time_end.',
+    '4. Task blocks must stay between wake_up_time and bed_time. Never overlap the protected free-time window when free_time_window_enabled is true.',
     '5. When has_work_schedule is false, do not create assumed work sessions or work breaks; schedule only user tasks and personal activities. When true, work start/end are preferred focus hours.',
     '6. Respect workdays, routine type, day style and user instructions. Non-workdays should be lighter unless requested otherwise.',
     '7. Prioritize overdue, Urgent, High priority and nearest due dates/times. Due times are deadlines, not start times.',
