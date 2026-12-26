@@ -101,6 +101,7 @@ export const AIPlannerScreen: React.FC = () => {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
+  const [freeTimeWindowExpanded, setFreeTimeWindowExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
   const [pickerHour, setPickerHour] = useState('07');
   const [pickerMinute, setPickerMinute] = useState('00');
@@ -730,25 +731,28 @@ export const AIPlannerScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>4. Your weekday timings</Text>
+                <View style={styles.routineSectionHeading}>
+                  <View style={[styles.routineSectionIcon, { backgroundColor: colors.primaryLight }]}>
+                    <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.routineSectionHeadingText}>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Daily Schedule</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>Your normal weekday timings.</Text>
+                  </View>
+                </View>
                 <View style={styles.prefsGrid}>
                   {([
-                    ['wakeUpTime', 'Wake-up', '07:00'],
+                    ['wakeUpTime', 'Wake up', '07:00'],
                     ['bedTime', 'Bedtime', '23:00'],
                     ['workStartTime', 'Work starts', '09:00'],
                     ['workEndTime', 'Work ends', '18:00'],
-                    ['freeTimeStartTime', 'Free time starts', '19:00'],
-                    ['freeTimeEndTime', 'Free time ends', '21:00'],
                   ] as const).map(([field, label, placeholder]) => (
-                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
-                      <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
-                      <TouchableOpacity
-                        activeOpacity={0.75}
-                        accessibilityRole="button"
+                    <View style={[styles.prefField, styles.routineTimeField]} key={field}>
+                      <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
+                      <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
                         accessibilityLabel={`Choose ${label}, currently ${formatTime12Hour(plannerPreferences[field])}`}
                         style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                        onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}
-                      >
+                        onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}>
                         <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
                         <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
                           <Ionicons name="time-outline" size={17} color={colors.primary} />
@@ -758,55 +762,148 @@ export const AIPlannerScreen: React.FC = () => {
                   ))}
                 </View>
 
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>5. Breaks and personal time</Text>
-                <View style={styles.prefsGrid}>
-                  {([
-                    ['freeTimeMinutes', 'Daily free time', 0, 600],
-                    ['breakCount', 'Daily short breaks', 0, 10],
-                    ['lunchBreakMinutes', 'Lunch duration', 0, 180],
-                  ] as const).map(([field, label, min, max]) => (
-                    <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
-                      <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>{label}</Text>
-                      <TextInput style={[styles.prefInput, { backgroundColor: colors.surfaceMuted, borderColor: colors.border, color: colors.text }]}
-                        value={String(plannerPreferences[field])} keyboardType="number-pad"
-                        onChangeText={(value) => {
-                          if (value === '') { updatePlannerPreferences({ [field]: 0 }); return; }
-                          const parsed = Number(value);
-                          if (Number.isInteger(parsed) && parsed >= min && parsed <= max) updatePlannerPreferences({ [field]: parsed });
-                        }} />
-                    </View>
-                  ))}
+                <View style={[styles.routineSectionDivider, { backgroundColor: colors.borderLight }]} />
+                <View style={styles.routineSectionHeading}>
+                  <View style={[styles.routineSectionIcon, { backgroundColor: colors.primaryLight }]}>
+                    <Ionicons name="heart-outline" size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.routineSectionHeadingText}>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Personal Time & Breaks</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>Choose how you want to balance your day.</Text>
+                  </View>
                 </View>
-                <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Short break duration</Text>
-                <View style={styles.breakPrefRow}>
-                  {BREAK_PRESETS.map((minutes) => {
-                    const active = plannerPreferences.breakMinutes === minutes;
-                    return <TouchableOpacity key={minutes} style={[styles.breakChip, {
-                      backgroundColor: active ? colors.primaryLight : colors.surfaceMuted,
-                      borderColor: active ? colors.primaryBorder : colors.border,
-                    }]} onPress={() => updatePlannerPreferences({ breakMinutes: minutes })}>
-                      <Text style={[styles.breakChipText, { color: active ? colors.primary : colors.textSecondary }]}>{minutes} min</Text>
-                    </TouchableOpacity>;
-                  })}
+
+                <View style={styles.routineChoiceGroup}>
+                  <View style={styles.routineChoiceHeading}>
+                    <Text style={[styles.prefLabel, { color: colors.text }]}>Daily free time</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>How much personal time do you need?</Text>
+                  </View>
+                  <View style={styles.routineChoiceGrid}>
+                    {([60, 120, 180, 240] as const).map((minutes) => {
+                      const active = plannerPreferences.freeTimeMinutes === minutes;
+                      const label = minutes === 240 ? '4+ hours' : `${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+                      return (
+                        <TouchableOpacity key={minutes} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.routineChoiceChip, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ freeTimeMinutes: minutes })}>
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{label}</Text>
+                          <Text style={[styles.routineChoiceSubtitle, { color: active ? colors.onPrimary : colors.textMuted }]}>{minutes} min</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={15} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </View>
-                <Text style={[styles.summaryText, { color: colors.textMuted }]}>Lunch is separate from your short-break count.</Text>
+
+                <View style={styles.routineChoiceGroup}>
+                  <View style={styles.routineChoiceHeading}>
+                    <Text style={[styles.prefLabel, { color: colors.text }]}>Short breaks per day</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>How often would you like a break?</Text>
+                  </View>
+                  <View style={styles.routineChoiceGrid}>
+                    {([2, 3, 4, 5] as const).map((count) => {
+                      const active = plannerPreferences.breakCount === count;
+                      return (
+                        <TouchableOpacity key={count} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.routineChoiceChip, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ breakCount: count })}>
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{count}</Text>
+                          <Text style={[styles.routineChoiceSubtitle, { color: active ? colors.onPrimary : colors.textMuted }]}>breaks</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={15} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.routineChoiceGroup}>
+                  <Text style={[styles.prefLabel, { color: colors.text }]}>Break duration</Text>
+                  <View style={styles.routineChoiceGrid}>
+                    {BREAK_PRESETS.map((minutes) => {
+                      const active = plannerPreferences.breakMinutes === minutes;
+                      return (
+                        <TouchableOpacity key={minutes} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.routineChoiceChip, styles.routineCompactChoice, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ breakMinutes: minutes })}>
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{minutes} min</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={14} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.routineChoiceGroup}>
+                  <Text style={[styles.prefLabel, { color: colors.text }]}>Lunch duration</Text>
+                  <View style={styles.routineChoiceGrid}>
+                    {([30, 45, 60, 90] as const).map((minutes) => {
+                      const active = plannerPreferences.lunchBreakMinutes === minutes;
+                      return (
+                        <TouchableOpacity key={minutes} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.routineChoiceChip, styles.routineCompactChoice, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ lunchBreakMinutes: minutes })}>
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{minutes} min</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={14} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <TouchableOpacity style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]} onPress={() => setFreeTimeWindowExpanded((value) => !value)}>
+                  <View style={styles.prefsToggleLeft}>
+                    <Ionicons name="time-outline" size={15} color={colors.textSecondary} />
+                    <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>Set preferred free-time hours</Text>
+                    <Text style={[styles.optionalLabel, { color: colors.textMuted }]}>Optional</Text>
+                  </View>
+                  <Ionicons name={freeTimeWindowExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
+                </TouchableOpacity>
+                {freeTimeWindowExpanded ? (
+                  <View style={styles.prefsGrid}>
+                    {([
+                      ['freeTimeStartTime', 'Free time starts', '19:00'],
+                      ['freeTimeEndTime', 'Free time ends', '21:00'],
+                    ] as const).map(([field, label, placeholder]) => (
+                      <View style={[styles.prefField, styles.routineTimeField]} key={field}>
+                        <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
+                        <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
+                          accessibilityLabel={`Choose ${label}, currently ${formatTime12Hour(plannerPreferences[field])}`}
+                          style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                          onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}>
+                          <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
+                          <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
+                            <Ionicons name="time-outline" size={17} color={colors.primary} />
+                          </View>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
 
                 <TouchableOpacity style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]} onPress={() => setWeekendExpanded((value) => !value)}>
-                  <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>Set a different weekend routine</Text>
+                  <View style={styles.prefsToggleLeft}>
+                    <View style={[styles.routineSectionIcon, { backgroundColor: colors.primaryLight, width: 30, height: 30, borderRadius: 9 }]}>
+                      <Ionicons name="calendar-outline" size={15} color={colors.primary} />
+                    </View>
+                    <View style={styles.routineSectionHeadingText}>
+                      <Text style={[styles.prefsSummary, { color: colors.text }]}>Weekend Routine <Text style={{ color: colors.textMuted, fontWeight: '400' }}>(Optional)</Text></Text>
+                      <Text style={[styles.summaryText, { color: colors.textMuted }]}>Use a different schedule for weekends.</Text>
+                    </View>
+                  </View>
                   <Ionicons name={weekendExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
                 </TouchableOpacity>
                 {weekendExpanded ? (
                   <View style={styles.prefsGrid}>
                     {([
-                      ['wakeUpTime', 'Wake-up', '08:00'],
+                      ['wakeUpTime', 'Wake up', '08:00'],
                       ['bedTime', 'Bedtime', '23:30'],
                       ['workStartTime', 'Work starts', '10:00'],
                       ['workEndTime', 'Work ends', '13:00'],
                       ['freeTimeStartTime', 'Free time starts', '15:00'],
                       ['freeTimeEndTime', 'Free time ends', '21:00'],
                     ] as const).map(([field, label, placeholder]) => (
-                      <View style={[styles.prefField, { width: isWideForm ? '31%' : '47%' }]} key={field}>
-                        <Text numberOfLines={2} style={[styles.prefLabel, styles.prefFieldLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
+                      <View style={[styles.prefField, styles.routineTimeField]} key={field}>
+                        <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
                         <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
                           accessibilityLabel={`Choose weekend ${label}, currently ${formatTime12Hour(plannerPreferences.weekendRoutine[field])}`}
                           style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
