@@ -855,6 +855,16 @@ export const AIPlannerScreen: React.FC = () => {
                   </View>
                 </View>
 
+                <View style={[styles.routineSectionDivider, { backgroundColor: colors.borderLight }]} />
+                <View style={styles.routineSectionHeading}>
+                  <View style={[styles.routineSectionIcon, { backgroundColor: colors.primaryLight }]}>
+                    <Ionicons name="cafe-outline" size={18} color={colors.primary} />
+                  </View>
+                  <View style={styles.routineSectionHeadingText}>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Breaks & Lunch</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>Keep work breaks separate from your lunch.</Text>
+                  </View>
+                </View>
                 <View style={styles.routineChoiceGroup}>
                   <View style={styles.routineChoiceHeading}>
                     <Text style={[styles.prefLabel, { color: colors.text }]}>Short breaks during work/study</Text>
