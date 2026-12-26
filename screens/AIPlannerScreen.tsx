@@ -2481,6 +2481,34 @@ const styles = StyleSheet.create({
   routineChoiceHeading: {
     gap: 1,
   },
+  personalTimeChoice: {
+    flex: 1,
+    minWidth: 88,
+    minHeight: 76,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingVertical: 10,
+    paddingHorizontal: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    position: 'relative',
+  },
+  weekendRoutineContent: {
+    gap: 10,
+  },
+  weekendTypeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 13,
+    padding: 11,
+    gap: 10,
+  },
+  weekendTypeCopy: {
+    flex: 1,
+    gap: 2,
+  },
   routineChoiceGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
