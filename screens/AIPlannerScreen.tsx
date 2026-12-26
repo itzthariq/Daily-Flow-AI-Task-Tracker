@@ -108,7 +108,6 @@ export const AIPlannerScreen: React.FC = () => {
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [routineStep, setRoutineStep] = useState<1 | 2>(1);
   const [weekendExpanded, setWeekendExpanded] = useState(false);
-  const [freeTimeWindowExpanded, setFreeTimeWindowExpanded] = useState(false);
   const [freeTimeCustomExpanded, setFreeTimeCustomExpanded] = useState(false);
   const [timePickerTarget, setTimePickerTarget] = useState<{ weekend: boolean; field: 'wakeUpTime' | 'bedTime' | 'workStartTime' | 'workEndTime' | 'freeTimeStartTime' | 'freeTimeEndTime' } | null>(null);
   const [pickerHour, setPickerHour] = useState('07');
@@ -911,36 +910,6 @@ export const AIPlannerScreen: React.FC = () => {
                   </View>
                 </View>
 
-                <TouchableOpacity style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]} onPress={() => setFreeTimeWindowExpanded((value) => !value)}>
-                  <View style={styles.prefsToggleLeft}>
-                    <Ionicons name="time-outline" size={15} color={colors.textSecondary} />
-                    <Text style={[styles.prefsSummary, { color: colors.textSecondary }]}>Set preferred free-time hours</Text>
-                    <Text style={[styles.optionalLabel, { color: colors.textMuted }]}>Optional</Text>
-                  </View>
-                  <Ionicons name={freeTimeWindowExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
-                </TouchableOpacity>
-                {freeTimeWindowExpanded ? (
-                  <View style={styles.prefsGrid}>
-                    {([
-                      ['freeTimeStartTime', 'Free time starts', '19:00'],
-                      ['freeTimeEndTime', 'Free time ends', '21:00'],
-                    ] as const).map(([field, label, placeholder]) => (
-                      <View style={[styles.prefField, styles.routineTimeField]} key={field}>
-                        <Text style={[styles.prefLabel, { color: colors.textMuted }]}>{label}</Text>
-                        <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
-                          accessibilityLabel={`Choose ${label}, currently ${formatTime12Hour(plannerPreferences[field])}`}
-                          style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                          onPress={() => openRoutineTimePicker(plannerPreferences[field], false, field)}>
-                          <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences[field]) || placeholder}</Text>
-                          <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
-                            <Ionicons name="time-outline" size={17} color={colors.primary} />
-                          </View>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
                 <TouchableOpacity style={[styles.prefsToggle, { borderTopColor: colors.borderLight }]} onPress={() => setWeekendExpanded((value) => !value)}>
                   <View style={styles.prefsToggleLeft}>
                     <View style={[styles.routineSectionIcon, { backgroundColor: colors.primaryLight, width: 30, height: 30, borderRadius: 9 }]}>
@@ -1009,7 +978,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                   <Text style={[styles.prefLabel, { color: colors.text }]}>Your routine summary</Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
-                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Personal time {formatDurationHours(plannerPreferences.freeTimeMinutes)} ({plannerPreferences.personalTimePreference.replace('_', ' ')})
+                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Personal time {formatDurationHours(plannerPreferences.freeTimeMinutes)} · {plannerPreferences.personalTimePreference.replace('_', ' ')}
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
                     {plannerPreferences.breakCount} work breaks × {plannerPreferences.breakMinutes} min · Lunch {plannerPreferences.lunchBreakMinutes} min · {plannerPreferences.dayStyle}
@@ -1026,7 +995,7 @@ export const AIPlannerScreen: React.FC = () => {
                       const [hours, minutes] = value.split(':').map(Number);
                       return hours * 60 + minutes;
                     };
-                    const weekdayTimes = [plannerPreferences.wakeUpTime, plannerPreferences.bedTime, plannerPreferences.workStartTime, plannerPreferences.workEndTime, plannerPreferences.freeTimeStartTime, plannerPreferences.freeTimeEndTime];
+                    const weekdayTimes = [plannerPreferences.wakeUpTime, plannerPreferences.bedTime, plannerPreferences.workStartTime, plannerPreferences.workEndTime];
                     const weekendTimes = weekendExpanded ? Object.values(plannerPreferences.weekendRoutine).filter((value): value is string => typeof value === 'string' && value.includes(':')) : [];
                     if (weekdayTimes.some((value) => !validTime(value)) || weekendTimes.some((value) => !validTime(value))) {
                       showToast('Enter all times in 24-hour HH:MM format.', 'error');
@@ -1037,12 +1006,15 @@ export const AIPlannerScreen: React.FC = () => {
                         toMinutes(plannerPreferences.freeTimeStartTime) >= toMinutes(plannerPreferences.freeTimeEndTime) ||
                         toMinutes(plannerPreferences.workStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
                         toMinutes(plannerPreferences.workEndTime) > toMinutes(plannerPreferences.bedTime) ||
-                        toMinutes(plannerPreferences.freeTimeStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
-                        toMinutes(plannerPreferences.freeTimeEndTime) > toMinutes(plannerPreferences.bedTime)) {
+                        (plannerPreferences.freeTimeWindowEnabled &&
+                          (toMinutes(plannerPreferences.freeTimeStartTime) >= toMinutes(plannerPreferences.freeTimeEndTime) ||
+                           toMinutes(plannerPreferences.freeTimeStartTime) < toMinutes(plannerPreferences.wakeUpTime) ||
+                           toMinutes(plannerPreferences.freeTimeEndTime) > toMinutes(plannerPreferences.bedTime)))) {
                       showToast('Check your wake-up, work and free-time ranges.', 'error');
                       return;
                     }
-                    if (toMinutes(plannerPreferences.workStartTime) < toMinutes(plannerPreferences.freeTimeEndTime) &&
+                    if (plannerPreferences.freeTimeWindowEnabled &&
+                        toMinutes(plannerPreferences.workStartTime) < toMinutes(plannerPreferences.freeTimeEndTime) &&
                         toMinutes(plannerPreferences.freeTimeStartTime) < toMinutes(plannerPreferences.workEndTime)) {
                       showToast('Your work and protected free-time windows overlap.', 'error');
                       return;
@@ -1064,7 +1036,7 @@ export const AIPlannerScreen: React.FC = () => {
                     } else {
                       await updatePlannerPreferences({ weekendRoutineEnabled: false });
                     }
-                    await updatePlannerPreferences({ onboardingCompleted: true });
+                    await updatePlannerPreferences({ onboardingCompleted: true, freeTimeWindowEnabled: false });
                     setPrefsOpen(false);
                     setRoutineStep(1);
                     showToast('Your daily routine has been saved.');
