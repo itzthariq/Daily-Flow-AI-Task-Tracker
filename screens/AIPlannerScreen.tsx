@@ -76,7 +76,6 @@ const formatTime12Hour = (time: string) => {
 export const AIPlannerScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const isCompact = width < 520;
-  const isWideForm = width >= 768;
   const {
     tasks,
     categories,
@@ -921,7 +920,7 @@ export const AIPlannerScreen: React.FC = () => {
                 <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                   <Text style={[styles.prefLabel, { color: colors.text }]}>Your routine summary</Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
-                    Work {plannerPreferences.workStartTime}–{plannerPreferences.workEndTime} · Free {plannerPreferences.freeTimeStartTime}–{plannerPreferences.freeTimeEndTime}
+                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Free time {plannerPreferences.freeTimeMinutes / 60}h
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
                     {plannerPreferences.breakCount} short breaks × {plannerPreferences.breakMinutes} min · Lunch {plannerPreferences.lunchBreakMinutes} min · {plannerPreferences.dayStyle}
@@ -2360,6 +2359,81 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  routineSectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  routineSectionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  routineSectionHeadingText: {
+    flex: 1,
+    gap: 1,
+  },
+  routineSectionDivider: {
+    height: 1,
+    marginVertical: 3,
+  },
+  routineTimeField: {
+    width: '47%',
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  routineChoiceGroup: {
+    gap: 8,
+    marginTop: 4,
+  },
+  routineChoiceHeading: {
+    gap: 1,
+  },
+  routineChoiceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  routineChoiceChip: {
+    flexGrow: 1,
+    flexBasis: '21%',
+    minWidth: 58,
+    minHeight: 58,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingVertical: 8,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    position: 'relative',
+  },
+  routineCompactChoice: {
+    minHeight: 42,
+    flexBasis: '21%',
+  },
+  routineChoiceTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  routineChoiceSubtitle: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  routineChoiceCheck: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+  },
+  optionalLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    marginLeft: 2,
   },
   prefField: {
     flexGrow: 0,
