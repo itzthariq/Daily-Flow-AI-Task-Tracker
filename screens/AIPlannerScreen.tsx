@@ -776,8 +776,30 @@ export const AIPlannerScreen: React.FC = () => {
                     <Ionicons name="heart-outline" size={18} color={colors.primary} />
                   </View>
                   <View style={styles.routineSectionHeadingText}>
-                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Personal Time & Breaks</Text>
-                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>Choose how you want to balance your day.</Text>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]}>Personal Time</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>Tell AI how much personal time you need and when you prefer it.</Text>
+                  </View>
+                </View>
+
+                <View style={styles.routineChoiceGroup}>
+                  <Text style={[styles.prefLabel, { color: colors.text }]}>When do you prefer your personal time?</Text>
+                  <View style={styles.routineChoiceGrid}>
+                    {([
+                      ['before_work', 'Before work', 'sunny-outline'],
+                      ['flexible', 'Flexible', 'sparkles-outline'],
+                      ['after_work', 'After work', 'moon-outline'],
+                    ] as const).map(([value, label, icon]) => {
+                      const active = plannerPreferences.personalTimePreference === value;
+                      return (
+                        <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.personalTimeChoice, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ personalTimePreference: value })}>
+                          <Ionicons name={icon} size={19} color={active ? colors.onPrimary : colors.primary} />
+                          <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{label}</Text>
+                          {active ? <Ionicons name="checkmark-circle" size={14} color={colors.onPrimary} style={styles.routineChoiceCheck} /> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 </View>
 
@@ -836,8 +858,8 @@ export const AIPlannerScreen: React.FC = () => {
 
                 <View style={styles.routineChoiceGroup}>
                   <View style={styles.routineChoiceHeading}>
-                    <Text style={[styles.prefLabel, { color: colors.text }]}>Short breaks per day</Text>
-                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>How often would you like a break?</Text>
+                    <Text style={[styles.prefLabel, { color: colors.text }]}>Short breaks during work/study</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>How often would you like to take breaks during work or study?</Text>
                   </View>
                   <View style={styles.routineChoiceGrid}>
                     {([2, 3, 4, 5] as const).map((count) => {
@@ -926,44 +948,71 @@ export const AIPlannerScreen: React.FC = () => {
                     </View>
                     <View style={styles.routineSectionHeadingText}>
                       <Text style={[styles.prefsSummary, { color: colors.text }]}>Weekend Routine <Text style={{ color: colors.textMuted, fontWeight: '400' }}>(Optional)</Text></Text>
-                      <Text style={[styles.summaryText, { color: colors.textMuted }]}>Use a different schedule for weekends.</Text>
+                      <Text style={[styles.summaryText, { color: colors.textMuted }]}>Configure how you want AI to plan your weekends.</Text>
                     </View>
                   </View>
                   <Ionicons name={weekendExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
                 </TouchableOpacity>
                 {weekendExpanded ? (
-                  <View style={styles.prefsGrid}>
+                  <View style={styles.weekendRoutineContent}>
+                    <Text style={[styles.prefLabel, { color: colors.text }]}>Weekend type</Text>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>How do you usually spend your weekends?</Text>
                     {([
-                      ['wakeUpTime', 'Wake up', '08:00'],
-                      ['bedTime', 'Bedtime', '23:30'],
-                      ['workStartTime', 'Work starts', '10:00'],
-                      ['workEndTime', 'Work ends', '13:00'],
-                      ['freeTimeStartTime', 'Free time starts', '15:00'],
-                      ['freeTimeEndTime', 'Free time ends', '21:00'],
-                    ] as const).map(([field, label, placeholder]) => (
-                      <View style={[styles.prefField, styles.routineTimeField]} key={field}>
-                        <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
-                        <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
-                          accessibilityLabel={`Choose weekend ${label}, currently ${formatTime12Hour(plannerPreferences.weekendRoutine[field])}`}
-                          style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                          onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
-                          <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences.weekendRoutine[field]) || placeholder}</Text>
-                          <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
-                            <Ionicons name="time-outline" size={17} color={colors.primary} />
+                      ['rest', 'Rest & Personal Time', 'No fixed work schedule. Focus on relaxation and personal activities.', 'bed-outline'],
+                      ['light_work', 'Light Work', 'Some work or study with a flexible schedule.', 'laptop-outline'],
+                      ['custom_work', 'Custom Work Schedule', 'I have regular working hours on weekends.', 'briefcase-outline'],
+                    ] as const).map(([value, label, description, icon]) => {
+                      const active = plannerPreferences.weekendRoutineType === value;
+                      return (
+                        <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: active }}
+                          style={[styles.weekendTypeCard, { backgroundColor: active ? colors.primary : colors.surfaceMuted, borderColor: active ? colors.primary : colors.border }]}
+                          onPress={() => updatePlannerPreferences({ weekendRoutineType: value, weekendRoutineEnabled: true })}>
+                          <Ionicons name={icon} size={21} color={active ? colors.onPrimary : colors.primary} />
+                          <View style={styles.weekendTypeCopy}>
+                            <Text style={[styles.routineChoiceTitle, { color: active ? colors.onPrimary : colors.text }]}>{label}</Text>
+                            <Text style={[styles.summaryText, { color: active ? colors.onPrimary : colors.textMuted }]}>{description}</Text>
                           </View>
+                          {active ? <Ionicons name="checkmark-circle" size={17} color={colors.onPrimary} /> : null}
                         </TouchableOpacity>
-                      </View>
-                    ))}
+                      );
+                    })}
+                    <Text style={[styles.prefLabel, { color: colors.text, marginTop: 8 }]}>Weekend timings</Text>
+                    <View style={styles.prefsGrid}>
+                      {([
+                        ['wakeUpTime', 'Wake up', '08:00'],
+                        ['bedTime', 'Bedtime', '23:30'],
+                        ...(plannerPreferences.weekendRoutineType !== 'rest' ? [
+                          ['workStartTime', 'Work starts', '10:00'],
+                          ['workEndTime', 'Work ends', '13:00'],
+                        ] as const : []),
+                      ] as const).map(([field, label, placeholder]) => (
+                        <View style={[styles.prefField, styles.routineTimeField]} key={field}>
+                          <Text style={[styles.prefLabel, { color: colors.textMuted }]}>Weekend {label}</Text>
+                          <TouchableOpacity activeOpacity={0.75} accessibilityRole="button"
+                            accessibilityLabel={`Choose weekend ${label}, currently ${formatTime12Hour(plannerPreferences.weekendRoutine[field])}`}
+                            style={[styles.timeInputRow, styles.timeFieldButton, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                            onPress={() => openRoutineTimePicker(plannerPreferences.weekendRoutine[field], true, field)}>
+                            <Text style={[styles.timeFieldValue, { color: colors.text }]}>{formatTime12Hour(plannerPreferences.weekendRoutine[field]) || placeholder}</Text>
+                            <View style={[styles.timePickerButton, { borderColor: colors.border }]}>
+                              <Ionicons name="time-outline" size={17} color={colors.primary} />
+                            </View>
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                    <Text style={[styles.summaryText, { color: colors.textMuted }]}>
+                      {plannerPreferences.weekendRoutineType === 'rest' ? 'No work sessions will be planned unless you add specific tasks.' : 'Work sessions will follow your weekend timings.'}
+                    </Text>
                   </View>
                 ) : null}
 
                 <View style={[styles.routineSummary, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                   <Text style={[styles.prefLabel, { color: colors.text }]}>Your routine summary</Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
-                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Free time {formatDurationHours(plannerPreferences.freeTimeMinutes)}
+                    Work {formatTime12Hour(plannerPreferences.workStartTime)}–{formatTime12Hour(plannerPreferences.workEndTime)} · Personal time {formatDurationHours(plannerPreferences.freeTimeMinutes)} ({plannerPreferences.personalTimePreference.replace('_', ' ')})
                   </Text>
                   <Text style={[styles.summaryText, { color: colors.textSecondary }]}>
-                    {plannerPreferences.breakCount} short breaks × {plannerPreferences.breakMinutes} min · Lunch {plannerPreferences.lunchBreakMinutes} min · {plannerPreferences.dayStyle}
+                    {plannerPreferences.breakCount} work breaks × {plannerPreferences.breakMinutes} min · Lunch {plannerPreferences.lunchBreakMinutes} min · {plannerPreferences.dayStyle}
                   </Text>
                 </View>
 
@@ -1000,15 +1049,15 @@ export const AIPlannerScreen: React.FC = () => {
                     }
                     if (weekendExpanded) {
                       const w = plannerPreferences.weekendRoutine;
-                      if (toMinutes(w.wakeUpTime) >= toMinutes(w.bedTime) ||
-                          toMinutes(w.workStartTime) >= toMinutes(w.workEndTime) ||
-                          toMinutes(w.freeTimeStartTime) >= toMinutes(w.freeTimeEndTime) ||
-                          toMinutes(w.workStartTime) < toMinutes(w.wakeUpTime) ||
-                          toMinutes(w.workEndTime) > toMinutes(w.bedTime) ||
-                          toMinutes(w.freeTimeStartTime) < toMinutes(w.wakeUpTime) ||
-                          toMinutes(w.freeTimeEndTime) > toMinutes(w.bedTime) ||
-                          (toMinutes(w.workStartTime) < toMinutes(w.freeTimeEndTime) && toMinutes(w.freeTimeStartTime) < toMinutes(w.workEndTime))) {
-                        showToast('Check weekend time ranges and avoid work/free-time overlap.', 'error');
+                      if (toMinutes(w.wakeUpTime) >= toMinutes(w.bedTime)) {
+                        showToast('Weekend bedtime must be later than wake-up time.', 'error');
+                        return;
+                      }
+                      if (plannerPreferences.weekendRoutineType !== 'rest' &&
+                          (toMinutes(w.workStartTime) >= toMinutes(w.workEndTime) ||
+                           toMinutes(w.workStartTime) < toMinutes(w.wakeUpTime) ||
+                           toMinutes(w.workEndTime) > toMinutes(w.bedTime))) {
+                        showToast('Check your weekend work hours.', 'error');
                         return;
                       }
                       await updatePlannerPreferences({ weekendRoutineEnabled: true });
